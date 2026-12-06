@@ -1,50 +1,62 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Versión: plantilla sin completar → 1.0.0 (primera ratificación)
+- Principios: 5 marcadores de plantilla → 8 principios definidos (I a VIII)
+- Secciones añadidas: Alcance y contexto; Flujo de trabajo
+- Secciones eliminadas: ninguna
+- TODO diferidos: ninguno
+-->
+# ¿Cuánto producir mañana? (D05 · codeLocos) Constitución
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Simplicidad
+Ante dos soluciones que cumplen, se elige la más simple. Es una versión 1: toda complejidad
+adicional DEBE justificarse por escrito con un beneficio medido.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Sin mirar el futuro
+La recomendación para el día d DEBE usar solo datos anteriores a d. Toda validación DEBE
+respetar ese corte; un resultado que lo viole no es válido.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. La persona decide
+El sistema recomienda; una persona aprueba o ajusta cada cantidad antes de producir.
+Ninguna cantidad se aplica sin esa aprobación.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. Los datos del cliente no se corrigen
+Los datos del cliente se auditan y los problemas se avisan, nunca se corrigen ni se
+rellenan en silencio. Las filas con problemas no se usan y su número se informa.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Le gana al método del dueño o no se usa
+La recomendación DEBE mejorar al menos 2 % al método actual del dueño, medido con los mismos
+datos y la misma métrica. Si no lo logra, se queda el método del dueño.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+### VI. Cifras honestas
+Cada número publicado DEBE llevar una etiqueta: medido, estimado, supuesto o ilustrativo.
+Un número sin etiqueta no se publica.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### VII. Cero alcance fantasma
+No se construye nada que no esté en la Especificación. Una idea nueva entra primero a la
+Especificación o no entra.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### VIII. Datos con respeto
+Sin datos personales. Los datos de terceros se usan con su licencia y se citan. Ningún
+secreto (claves, contraseñas, credenciales) queda en el código.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+## Alcance y contexto
+
+Motor que recomienda cuánto producir mañana de cada producto perecible (panaderías, frescos,
+cocinas). Se valida con datos públicos: FreshRetailNet-50K y Online Retail II. Primer
+Hackathon del Comercio 2026, desafío D05.
+
+## Flujo de trabajo
+
+Especificación → plan → tareas → implementación. Cada plan y cada revisión DEBEN verificar
+los ocho principios; una violación se corrige o se justifica por escrito antes de avanzar.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Esta constitución prevalece sobre cualquier otra práctica del proyecto. Una enmienda requiere
+acuerdo del equipo, quedar escrita aquí y actualizar la versión: MAYOR si quita o redefine un
+principio, MENOR si agrega uno o amplía su alcance, PARCHE si solo aclara redacción.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-06 | **Last Amended**: 2026-12-06
