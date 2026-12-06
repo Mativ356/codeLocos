@@ -22,7 +22,7 @@ Sale de una sola corrida que reproduce las celdas 5 a 48 y 63 del notebook. No s
 | eleccion | `eleccion_final` (celda 48) | origen «motor» o «método del dueño» |
 | por_encargo | `encargo_final` (celda 48) | RN-003 |
 | pronostico | `F_final[:, d]` (celda 48) | la explicación |
-| cantidad_motor | `cantidad_a_producir(F_final, F_sel, …, rc)[:, d]` (celdas 46 y 63) | la cantidad sugerida |
+| cantidad_motor | `cantidad_a_producir(F_final, F_sel, …, rc)[:, d]` (celdas 46 y 64) | la cantidad sugerida |
 | venta_dueno | `pron_final['dueno'][:, d]` = venta de *d* − 7 (celda 29) | lo que haría el dueño |
 | quiebre_ref | `~ok[:, d − 7]` (celda 23) | caso límite «se acabó la semana pasada» |
 | dias_historia | días con registro antes de *d* | RN-004 |
@@ -37,7 +37,7 @@ Campos y orden según RF-003. Reglas:
 | Producto | `product_id` |
 | Categoría | `first_category_id` |
 | Por encargo | «sí» si `por_encargo`, si no, vacío |
-| Problema de datos | «Descuento anómalo en N días (medido)» si `problemas` > 0, si no, vacío |
+| Problema de datos | «Descuento anómalo en N días (medido)» («en 1 día» si N = 1) si `problemas` > 0, si no, vacío |
 | Origen de la sugerencia | ver la máquina de estados |
 | Cantidad sugerida (estimado) | según el origen; un decimal; ≥ 0 |
 | Lo que haría el dueño (medido) | `venta_dueno`, un decimal; vacío si no hay registro |

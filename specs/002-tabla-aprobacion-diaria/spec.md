@@ -43,6 +43,9 @@ cantidad. La tabla se exporta para abrirla en una planilla. **No cambia el motor
      - La dirección del ajuste se calcula sobre valores redondeados a un decimal (L3).
      - T025 (README) se acepta como documentación (L4).
      - CA-17 admite la unidad entre la cifra y su etiqueta (L6).
+  8. **Avisos más cortos** (durante la implementación, mismo día): la explicación del motor mide
+     unos 130 caracteres, así que los avisos originales (38 y 43) nunca cabían. Pasan a «Sin venta
+     hace una semana.» y «Hace una semana se agotó.», y todos los avisos se agregan solo si caben.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -108,10 +111,11 @@ salvo las excepciones que ahí se indican.
 ### Edge Cases
 
 - **El dueño no tiene dato**: el día de referencia (*d* − 7) no hay registro del producto. La
-  columna del dueño queda vacía y la explicación dice «Sin venta registrada hace una semana.»
+  columna del dueño queda vacía y la explicación agrega «Sin venta hace una semana.» si el total
+  no pasa de 160 caracteres (RN-006, aviso 1); la columna vacía lo muestra siempre.
 - **Hubo quiebre el día de referencia**: lo que haría el dueño sigue siendo lo vendido (lo que él
-  ve en su caja). La explicación agrega «La semana pasada se acabó antes de cerrar.» solo si el
-  total no pasa de 160 caracteres (RN-006, aviso 3).
+  ve en su caja). La explicación agrega «Hace una semana se agotó.» solo si el total no pasa de
+  160 caracteres (RN-006, aviso 3).
 - **Cantidad sugerida igual a 0**: se muestra «0,0». No se deja vacía, porque vacío significa
   sin dato o sin sugerencia (RN-007).
 - **El motor vuelve al método del dueño**: si para el tipo de demanda del producto ningún modelo
@@ -167,7 +171,7 @@ salvo las excepciones que ahí se indican.
 - **RF-008**: El sistema DEBE llenar «Problema de datos» en los productos que tengan, en la
   historia usada, al menos un valor marcado por la auditoría (RO-007 y RO-008). La descripción
   dice qué problema es y cuántos días afecta, con su etiqueta: «Descuento anómalo en N días
-  (medido)».
+  (medido)» («en 1 día» si N = 1).
 - **RF-009**: Cada fila DEBE llevar una explicación en lenguaje simple, según RN-006.
 - **RF-010**: El sistema DEBE exportar la columna «Decisión» según RN-009.
 - **RF-011**: El sistema DEBE exportar la tabla en un archivo que se pueda importar en una
@@ -216,12 +220,14 @@ salvo las excepciones que ahí se indican.
   - **sin sugerencia**: «Ventas muy irregulares: producir solo lo encargado.»
   - **historia insuficiente**: «Menos de ocho semanas de ventas: se sugiere lo mismo que la
     semana pasada.» (en palabras, porque es una regla y no una cifra de datos)
-  - **Avisos que se agregan al final, en este orden de prioridad**:
-    1. Sin dato del dueño: «Sin venta registrada hace una semana.»
+  - **Avisos que se agregan al final, en este orden de prioridad**. Cada uno se agrega solo si
+    el total no pasa de 160 caracteres; si no cabe, se omite y se sigue con el siguiente:
+    1. Sin dato del dueño: «Sin venta hace una semana.»
     2. Problema de datos: «Revisar datos.» Este aviso siempre cabe (con cifras de hasta 7
        caracteres, el texto más largo con este aviso mide 153).
-    3. Quiebre el día de referencia: «La semana pasada se acabó antes de cerrar.» Se agrega
-       solo si el total no pasa de 160 caracteres; si no cabe, se omite.
+    3. Quiebre el día de referencia: «Hace una semana se agotó.»
+    Con cifras de hasta 5 caracteres (por ejemplo «123,4»), la explicación del motor más el aviso
+    de quiebre mide a lo más 160.
 - **RN-007 Formato de las cantidades**: la cantidad sugerida y lo que haría el dueño se muestran
   con un decimal y nunca son negativas. Una cantidad sin dato se deja vacía; un cero es «0,0».
 - **RN-008 Cifras con etiqueta**: los títulos de las columnas y el encabezado dicen si cada cifra

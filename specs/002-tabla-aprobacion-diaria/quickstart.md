@@ -3,7 +3,7 @@
 ## Requisitos previos
 
 1. `train.parquet` y `eval.parquet` de FreshRetailNet-50K en la raíz del repositorio (ver la
-   sección «Datos» del README). Hoy **no están** en la copia local.
+   sección «Datos» del README).
 2. El entorno con `requirements.txt` instalado (pandas 3.0.5, numpy 2.5.3, scikit-learn 1.9.1,
    pyarrow 26.0.1).
 
