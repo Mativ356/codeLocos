@@ -123,10 +123,10 @@ en otro día, sus pronósticos cambian y la elección podría cambiar. Es lo que
 
 ## D6. Explicación del motor cuando el colchón va «contra» los costos
 
-**Decision**: la explicación dice dos cosas ciertas por separado: la dirección real (se sugiere
-más o menos que lo esperado) y lo que cuesta más en el escenario. Ejemplo: «Se espera vender
-12,3. Se sugiere 11,8 (menos): este producto suele venderse menos de lo esperado; aquí que falte
-cuesta más.» Siempre con 160 caracteres o menos.
+**Decision**: la explicación dice dos cosas ciertas por separado: la dirección real del ajuste y
+lo que cuesta más en el escenario. Ejemplo (`ilustrativo`): «Venta esperada 12,3 (estimado),
+sugerida 11,8 (estimado): en este producto el pronóstico suele pasarse; cuesta más que falte.»
+Siempre con 160 caracteres o menos. El texto exacto está en spec.md, RN-006.
 
 **Rationale**: el colchón es un cuantil de los errores pasados (RO-032). Con razón crítica 0,6 el
 colchón puede ser negativo si el pronóstico del producto suele quedar alto. Decir «se sugiere

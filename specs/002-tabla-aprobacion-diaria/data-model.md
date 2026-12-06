@@ -37,7 +37,7 @@ Campos y orden según RF-003. Reglas:
 | Producto | `product_id` |
 | Categoría | `first_category_id` |
 | Por encargo | «sí» si `por_encargo`, si no, vacío |
-| Problema de datos | «Descuento anómalo en N días» si `problemas` > 0, si no, vacío |
+| Problema de datos | «Descuento anómalo en N días (medido)» si `problemas` > 0, si no, vacío |
 | Origen de la sugerencia | ver la máquina de estados |
 | Cantidad sugerida (estimado) | según el origen; un decimal; ≥ 0 |
 | Lo que haría el dueño (medido) | `venta_dueno`, un decimal; vacío si no hay registro |
@@ -68,6 +68,7 @@ de datos, luego los «por encargo» y luego el resto.
 | Día a producir | 2024-06-26 |
 | Ventas usadas hasta | 2024-06-25 |
 | Modelo entrenado con datos hasta | 2024-06-25 |
+| Supuesto | El feriado, la promoción y el descuento del día se conocen de antemano. |
 | Escenario de costos (supuesto) | Panadería: margen 60 %, lo que sobra se bota |
 | Generada el | fecha y hora de generación |
 | Unidades | escala de los datos de origen, no unidades enteras |

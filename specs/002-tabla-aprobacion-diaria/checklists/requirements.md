@@ -31,7 +31,7 @@
 
 ## Criterio del usuario
 
-- [x] Cada CA (CA-01 a CA-16) se comprueba abriendo la tabla exportada, sin leer código
+- [x] Cada CA (CA-01 a CA-17) se comprueba abriendo la tabla exportada, sin leer código
       (CA-14 además mira los datos de origen, no el código)
 - [x] Contiene HU, RF, RN, CA, casos límite y fuera de alcance
 - [x] No nombra tecnologías ni formatos de archivo

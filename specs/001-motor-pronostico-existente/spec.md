@@ -138,7 +138,7 @@ Cada regla dice qué hace hoy el notebook, dónde se ve y su estado. Ninguna est
 - **RO-008**: Cliente A: con un descuento mayor que 1 o igual a 0, se deja **en blanco solo el
   descuento** y la fila sigue usándose para la venta. **(posible accidente)**: choca con el
   principio IV, que pide no usar las filas con problemas. Evidencia: §3.1, celda 14.
-  Estado: observada.
+  Estado: observada. Nota (2026-12-06): compatible con la constitución 2.0.0 (principio IV).
 - **RO-009**: Cliente B: la auditoría revisa línea por línea siete reglas (boleta anulada,
   cantidad negativa sin anulación, precio cero o negativo, código que no es producto, línea
   repetida exacta, cantidad 100 veces mayor que la normal del producto y producto sin

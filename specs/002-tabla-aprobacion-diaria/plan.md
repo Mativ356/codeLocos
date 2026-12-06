@@ -1,6 +1,6 @@
 # Implementation Plan: Tabla diaria de aprobación de cantidades
 
-**Branch**: `002-tabla-aprobacion-diaria` (la rama no existe; hoy se trabaja en `main`) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
+**Branch**: `main` (sin rama propia) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/002-tabla-aprobacion-diaria/spec.md`
 
@@ -44,11 +44,11 @@ de la prueba final (research D4)
 | Principio | Cómo lo cumple el diseño | Cómo se verifica |
 |---|---|---|
 | I. Simplicidad | Se copia el motor en vez de reescribirlo; un script, sin servicio ni interfaz; sin dependencias nuevas; `unittest` | Revisión: `requirements.txt` no cambia y no hay archivos fuera de la estructura de abajo |
-| II. Sin mirar el futuro | Se reproduce la corrida de la celda 48, que pronostica cada día con datos anteriores (RO-005 y RO-006); el encabezado muestra las dos fechas de corte | La prueba de caracterización reproduce la celda 48. Se porta la prueba de «no mira el futuro» de la celda 37 (alterar datos desde *d* no cambia la tabla). CA-03 |
+| II. Sin mirar el futuro (constitución 3.0.1) | Se reproduce la corrida de la celda 48, que pronostica cada día con lo que se sabía la noche anterior: lo registrado hasta *d* − 1 (ventas y stock por hora), los datos fijos del producto (categoría), el calendario (día de la semana de *d*) y lo planificado para *d* (feriado, promoción y descuento) (RO-005, RO-006, RO-015, RO-016 y RO-022). El encabezado muestra las dos fechas de corte y declara el supuesto de que lo planificado se conoce de antemano (RF-004, S-02) | La prueba de caracterización reproduce la celda 48. Se porta la prueba de «no mira el futuro» de la celda 37 (alterar datos desde *d* no cambia la tabla). CA-02 y CA-03 |
 | III. La persona decide | La columna «Decisión» se exporta vacía; nada se aplica solo | CA-06 y CA-13 |
-| IV. Los datos no se corrigen | Se avisa el descuento anómalo; el motor sigue haciendo exactamente lo que hacía (RO-008, sin «arreglarlo» aquí) | CA-08. La caracterización garantiza que no se agregó ninguna limpieza |
+| IV. Los datos no se corrigen (constitución 2.0.0) | Un descuento anómalo deja de usarse como campo (el motor lo deja en blanco, RO-008) y la venta de ese día sí se usa, como permite la regla 2.0.0 («si está en otro campo, solo se deja de usar ese campo»). El número de días con el valor descartado se informa en «Problema de datos» (RN-005) | CA-08 y CA-17. La caracterización garantiza que no se agregó ninguna limpieza |
 | V. Le gana al dueño o no se usa | Con origen «método del dueño» o «historia insuficiente», sugerida = dueño | CA-09; pruebas de la tabla para RN-002 y RN-004 |
-| VI. Cifras honestas | Títulos con «estimado» y «medido»; escenario «supuesto»; aviso de unidades; explicación sin afirmaciones falsas (research D6) | CA-02, CA-04 y CA-11 |
+| VI. Cifras honestas | Títulos con «estimado» y «medido»; escenario «supuesto»; aviso de unidades; explicación sin afirmaciones falsas (research D6) | CA-02, CA-04, CA-11 y CA-17 |
 | VII. Cero alcance fantasma | No se copia el cliente B, `elegir_por_producto`, el clima ni los gráficos; nada de leer la planilla de vuelta | Revisión de `produccion/nucleo.py` contra la lista de research D1 |
 | VIII. Datos con respeto | Sin datos personales; datos y tablas fuera del repositorio; sin secretos ni red | CA-15; `git status` sin `.parquet` ni `.csv`; contrato del script (sin red) |
 
@@ -111,7 +111,8 @@ generar_tabla.py       # NUEVO: script según contracts/cli.md
 tests/
 ├── __init__.py
 ├── test_caracterizacion.py  # puerta: celdas 10, 21, 23, 48 y 49; además la prueba de no mirar el futuro
-└── test_tabla.py            # reglas de la tabla con casos inventados, sin datos reales
+├── test_tabla.py            # reglas de la tabla con casos inventados, sin datos reales
+└── test_exportar.py         # formato del archivo exportado (contracts/tabla-csv.md)
 salida/                # se crea al generar; *.csv ya está en .gitignore
 ```
 

@@ -44,8 +44,8 @@ detectado automáticamente, configuración regional de la hoja: Chile).
 
 | CA | Cómo se mira |
 |---|---|
-| CA-01 | tildes y ñ correctas; `=SUMA()` sobre la columna de cantidad sugerida da un número |
-| CA-02, CA-03 | las primeras 8 filas: «supuesto» en el escenario, y «Ventas usadas hasta» anterior al día |
+| CA-01 | importado en una hoja configurada para Chile: tildes y ñ correctas; `=SUMA()` sobre la columna de cantidad sugerida da un número |
+| CA-02, CA-03 | las primeras 9 filas, en el orden de RF-004: la fila «Supuesto» de lo planificado; «supuesto» en el escenario; «Ventas usadas hasta» y «Modelo entrenado con datos hasta» anteriores al día |
 | CA-04 | la fila de títulos tiene las 9 columnas en orden |
 | CA-05 | Datos → Limpiar datos → Quitar duplicados en «Producto» no quita ninguna fila |
 | CA-06 | filtrar «Decisión» no vacía → 0 filas |
@@ -59,6 +59,7 @@ detectado automáticamente, configuración regional de la hoja: Chile).
 | CA-14 | 5 productos al azar: comparar «Lo que haría el dueño» con la venta del 2024-06-19 en los datos de origen |
 | CA-15 | revisar los títulos: solo hay identificadores de tienda, producto y categoría |
 | CA-16 | filtrar origen «historia insuficiente» → el aviso está en la explicación (con estos datos, 0 filas) |
+| CA-17 | en «Explicación» y «Problema de datos», cada número va seguido de (medido), (estimado), (supuesto) o (ilustrativo) |
 
 **Si las cantidades se importan como texto** (CA-01 falla): es el riesgo anotado en research.md
 (D3). Hay que probar la alternativa antes de seguir.
