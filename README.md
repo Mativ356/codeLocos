@@ -27,6 +27,20 @@ Prueba final con 7 días que el modelo nunca vio, en 40 tiendas de productos fre
 2. **Ver los gráficos principales:** [`notebook/grafico_merma_quiebre.png`](notebook/grafico_merma_quiebre.png) y los demás `grafico_*.png` de la misma carpeta.
 3. **Ejecutarlo:** descarga los datos (sección «Datos») en la raíz del repositorio, instala con `pip install -r requirements.txt` y ejecuta el notebook completo. Tarda unos 4 minutos; la primera vez convierte el Excel a parquet.
 
+## Tabla diaria de aprobación
+
+Para una tienda y un día, `generar_tabla.py` arma la tabla que una persona revisa en la tarde para decidir cuánto producir mañana: cantidad sugerida, lo que haría el dueño, una explicación corta y una columna «Decisión» vacía. La persona la llena con «ok» o con otra cantidad; la tabla no se lee de vuelta. Los productos «por encargo» van marcados y sin sugerencia, y los que tienen descuentos anómalos llevan un aviso.
+
+```bash
+python generar_tabla.py --tienda 57 --dia 2024-06-26 --escenario panaderia
+```
+
+- **Tiendas:** las 40 de la muestra del notebook. Si se pide otra, el mensaje lista las válidas.
+- **Días:** del 2024-06-26 al 2024-07-02, los 7 de la prueba final.
+- **Escenarios de costos:** `frutas`, `panaderia` o `panaderia-recupera`.
+- **Salida:** `salida/tabla_<tienda>_<día>.csv` (UTF-8, separador «;» y coma decimal). Se abre en Google Sheets con la configuración regional de Chile.
+- Corre el motor completo, así que tarda cerca de un minuto. El motor es una copia de las funciones del notebook en `produccion/`. La prueba `python -m unittest tests.test_caracterizacion` comprueba que da los mismos resultados que el notebook y que la tabla de un día no cambia si se alteran los datos de ese día en adelante.
+
 ## Qué hace el notebook
 
 1. **Auditar** los datos y avisar los errores, sin corregirlos.

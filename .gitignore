@@ -2,6 +2,8 @@
 *.parquet
 *.xlsx
 *.csv
+# tablas generadas
+salida/
 notebook/datos/
 
 # Python y Jupyter
