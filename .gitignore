@@ -1,0 +1,11 @@
+# Datos de terceros: se descargan, no se suben
+*.parquet
+*.xlsx
+*.csv
+notebook/datos/
+
+# Python y Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env

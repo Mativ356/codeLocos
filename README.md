@@ -1,0 +1,63 @@
+# ¿Cuánto producir mañana? · D05 · codeLocos
+
+**Primer Hackathon del Comercio 2026** · Desafío D05 «¿Cuánto producir hoy?» · Equipo codeLocos (`HK26-P-0203-QYD`): José Ignacio Saavedra y Matías Vergara.
+
+Cada noche, una panadería o cualquier negocio que produce perecibles decide cuánto producir para el día siguiente. Si produce de más, bota; si produce de menos, pierde ventas. Lo más común es repetir lo que se vendió el mismo día de la semana pasada.
+
+Este repositorio prueba, **con ventas reales y públicas**, un motor que recomienda cuánto producir de cada producto. El motor recomienda; la persona aprueba o ajusta.
+
+## Resultados principales
+
+Prueba final con 7 días que el modelo nunca vio, en 40 tiendas de productos frescos (2.481 series tienda × producto) de FreshRetailNet-50K:
+
+| | Repetir la semana pasada | Nuestro motor |
+|---|---|---|
+| Error del pronóstico (WAPE) | 0,389 | **0,282** (27,5 % menos; intervalo 95 %: 25,8 % a 29,1 %) |
+| Ganancia, % de la ideal (escenario panadería, margen 60 %, lo que sobra se bota) | 67,5 % | **77,2 %** |
+| Demanda no atendida (mismo escenario) | 19,6 % | **12,4 %** |
+
+- **Demanda escondida:** el 45 % de los días el producto se agotó alguna hora. Con quiebres simulados, la corrección baja el error de 32 % a 20 %.
+- **Datos sucios:** con Online Retail II, la auditoría detecta anulaciones, duplicados y precios en cero, sin corregirlos, y usa el 96 % de las líneas.
+- Los escenarios en plata usan **precios y costos supuestos**: los datos no los traen.
+- Ninguna evaluación mira el futuro: se separa por fecha, y una prueba confirma que ningún modelo usa datos posteriores al día que pronostica.
+
+## Cómo verlo y probarlo
+
+1. **Ver los resultados sin instalar nada:** abre [`notebook/main.ipynb`](notebook/main.ipynb) en GitHub. Viene ejecutado, con tablas y gráficos.
+2. **Ver los gráficos principales:** [`notebook/grafico_merma_quiebre.png`](notebook/grafico_merma_quiebre.png) y los demás `grafico_*.png` de la misma carpeta.
+3. **Ejecutarlo:** descarga los datos (sección «Datos») en la raíz del repositorio, instala con `pip install -r requirements.txt` y ejecuta el notebook completo. Tarda unos 4 minutos; la primera vez convierte el Excel a parquet.
+
+## Qué hace el notebook
+
+1. **Auditar** los datos y avisar los errores, sin corregirlos.
+2. **Diagnosticar** si alcanza la historia y qué tipo de demanda tiene cada producto (pareja, errática, intermitente o esporádica).
+3. **Recuperar la demanda escondida** de los días en que el producto se agotó, usando el perfil de ventas por hora.
+4. **Probar cinco modelos** (repetir la semana pasada, promedio de 4 semanas, Holt-Winters, TSB y un modelo global de gradient boosting) y elegir por tipo de demanda; si ninguno gana por al menos 2 %, se queda el método del dueño.
+5. **Convertir el pronóstico en una cantidad** según cuánto cuesta que sobre y cuánto que falte (modelo *newsvendor*).
+6. **Comprobarlo** con días que el modelo nunca vio, con intervalos de confianza por bootstrap.
+
+## Datos
+
+No se incluyen en el repositorio. Descárgalos y déjalos en la **raíz** del repositorio:
+
+| Archivo | Fuente | Licencia | Dónde |
+|---|---|---|---|
+| `train.parquet`, `eval.parquet` | FreshRetailNet-50K, Dingdong (Wang et al., 2025) | CC BY 4.0 [confirmar en la página oficial] | https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K (carpeta `data/`) |
+| `online_retail_II.xlsx` | Online Retail II (Chen, 2012), UCI Machine Learning Repository | CC BY 4.0 | https://doi.org/10.24432/C5CG6D |
+
+FreshRetailNet-50K son ventas y stock por hora de un supermercado online de productos frescos; Online Retail II es una tienda en línea de artículos de regalo del Reino Unido, y se usa solo para probar la auditoría de datos sucios. **No son datos de panaderías**: la panadería es el ejemplo de uso. No se usan datos de personas: de Online Retail II se borra la columna `Customer ID` al cargarlo.
+
+## Reproducibilidad
+
+Reproducido el 6 de diciembre de 2026 con pandas 3.0.5, numpy 2.5.3, scikit-learn 1.9.1 y pyarrow 26.0.1. Todos los errores y mejoras coinciden; solo el conteo de productos «por encargo» del cliente B varía levemente entre versiones (425 contra 430 de 1.000).
+
+## Herramientas y declaración
+
+- Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano.
+- Asistencia de IA: Claude (Anthropic) para investigar, revisar y documentar.
+- Hecho durante el hackathon. Las librerías y los conjuntos de datos son de terceros, con las licencias indicadas arriba.
+
+## Citas
+
+- Wang, Y., Gu, J., Long, L., Li, X., Shen, L., Fu, Z., Zhou, X. y Jiang, X. (2025). FreshRetailNet-50K: A Stockout-Annotated Censored Demand Dataset for Latent Demand Recovery and Forecasting in Fresh Retail. arXiv:2505.16319. https://arxiv.org/abs/2505.16319
+- Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D

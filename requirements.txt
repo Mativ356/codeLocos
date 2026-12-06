@@ -1,0 +1,7 @@
+pandas==3.0.5
+numpy==2.5.3
+pyarrow==26.0.1
+openpyxl
+scikit-learn==1.9.1
+matplotlib
+jupyter
