@@ -14,7 +14,9 @@ Sync Impact Report
 - Artefactos que revisar: specs/002 (spec.md RN-001 y caso «ya hay datos del día d»; plan.md,
   fila del principio II)
 - TODO diferidos: ninguno
--->¿Cuánto producir mañana? (D05 · codeLocos) Constitución
+-->
+
+# ¿Cuánto producir mañana? (D05 · codeLocos) Constitución
 
 ## Core Principles
 

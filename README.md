@@ -65,6 +65,21 @@ FreshRetailNet-50K son ventas y stock por hora de un supermercado online de prod
 
 Reproducido el 6 de diciembre de 2026 con pandas 3.0.5, numpy 2.5.3, scikit-learn 1.9.1 y pyarrow 26.0.1. Todos los errores y mejoras coinciden; solo el conteo de productos «por encargo» del cliente B varía levemente entre versiones (425 contra 430 de 1.000).
 
+## Cómo trabajamos: Spec-Driven Development
+
+Usamos GitHub Spec Kit 1.0.8 con Claude Code. Cada etapa tiene su commit:
+
+1. **Constitución** (`.specify/memory/constitution.md`): 8 principios. Va en la versión 3.0.1;
+   el registro de enmiendas explica cada cambio.
+2. **Especificación inversa** (`specs/001-motor-pronostico-existente/`): el motor del notebook se
+   construyó antes de la especificación, así que documentamos lo que hace (38 reglas observadas,
+   cada una con su celda).
+3. **Nueva funcionalidad, especificación primero** (`specs/002-tabla-aprobacion-diaria/`):
+   spec → plan → tareas → 4 pasadas de análisis de consistencia (que obligaron a enmendar la
+   constitución) → implementación.
+4. **Prueba de caracterización:** el motor copiado a `produccion/` reproduce las cifras del
+   notebook; si no coinciden, la implementación se detiene.
+
 ## Herramientas y declaración
 
 - Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano.
