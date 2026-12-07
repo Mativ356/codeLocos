@@ -88,6 +88,18 @@ class TestIgualdad(unittest.TestCase):
         for k in self.a.pron_final:
             np.testing.assert_array_equal(self.g.corrida.pron_final[k][:, 0], self.a.pron_final[k][:, 0], err_msg=k)
 
+    def test_diagnostico_igual_a_la_celda_42(self):
+        """T017: WAPE de evaluación que guarda la celda 42 (3 decimales)."""
+        d = generico.diagnostico(self.g, self.m.fechas)
+        self.assertEqual(round(d['wape_agente'], 3), 0.314)
+        self.assertEqual(round(d['wape_dueno'], 3), 0.421)
+        self.assertEqual(round(d['mejora'], 3), 0.254)
+        self.assertEqual(d['calibracion'], (date(2024, 5, 1), date(2024, 5, 28)))
+        self.assertEqual(d['evaluacion'], (date(2024, 5, 29), HOY))
+        modelos = {t['tipo']: t['modelo'] for t in d['por_tipo']}
+        for tipo in ('pareja', 'errática', 'intermitente', 'esporádica'):    # salida guardada de la celda 42
+            self.assertEqual(modelos[tipo], 'Modelo global (boosting)')
+
 
 class TestEntrada(unittest.TestCase):
     """T009: cada error de contracts/modulo.md, con filas reales."""
@@ -180,6 +192,14 @@ class TestSugerencia(unittest.TestCase):
         self.assertTrue(any('lo entregó el negocio' in s for s in r.supuestos))
         r = sin_avisos(generico.sugerir, con_plan, 'frutas')
         self.assertTrue(any('lo trata como desconocido' in s for s in r.supuestos))
+
+    def test_diagnostico(self):
+        """T018."""
+        d = self.r.diagnostico
+        self.assertEqual(d['etiqueta'], 'medido')
+        self.assertAlmostEqual(d['mejora'], 1 - d['wape_agente'] / d['wape_dueno'])
+        self.assertEqual(d['evaluacion'][1], HOY)
+        self.assertEqual(sum(t['series'] for t in d['por_tipo']), len(self.r.filas))
 
     def test_no_cambia_la_tabla(self):
         pd.testing.assert_frame_equal(self.tabla, self.copia)

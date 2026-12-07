@@ -197,19 +197,23 @@ conviene correr el motor en segundo plano.
 **Independent Test**: con la tabla de una tienda, el diagnóstico trae WAPE del agente, del dueño,
 la mejora y los periodos, marcados `medido`.
 
-- [ ] T015 [US2] En `produccion/generico.py`, agregar `diagnostico(motor, fechas)`, que repite la
+- [x] T015 [US2] En `produccion/generico.py`, agregar `diagnostico(motor, fechas)`, que repite la
   celda 42 con `motor.pron`, `motor.real_bt`, `motor.valido_bt` y `motor.corrida.clase_a`:
   `en_cal = arange(56) < 28`, elección por tipo con los días de calibración y WAPE en los de
   evaluación, en total y por tipo, más las fechas de cada periodo (data-model.md).
-- [ ] T016 [US2] Conectar `diagnostico` en `sugerir` (`Resultado.diagnostico`, solo en la franja
+- [x] T016 [US2] Conectar `diagnostico` en `sugerir` (`Resultado.diagnostico`, solo en la franja
   `motor`).
-- [ ] T017 [P] [US2] En `TestIgualdad`, comparar el WAPE de evaluación del agente (0,314) y del
+- [x] T017 [P] [US2] En `TestIgualdad`, comparar el WAPE de evaluación del agente (0,314) y del
   dueño (0,421) y la mejora (0,254) con la salida guardada de la celda 42 del notebook, redondeados
   a 3 decimales.
-- [ ] T018 [P] [US2] En `TestSugerencia`, que el diagnóstico tenga mejora = 1 − agente / dueño y
+- [x] T018 [P] [US2] En `TestSugerencia`, que el diagnóstico tenga mejora = 1 − agente / dueño y
   que el periodo de evaluación termine el 2024-06-25.
 
 **Checkpoint**: US1 y US2 funcionan; el MVP está completo.
+
+**Resultado (2026-12-07)**: el diagnóstico con FreshRetailNet da lo que guarda la celda 42:
+WAPE de evaluación del agente 0,314, del dueño 0,421 y mejora 0,254, con el modelo global elegido
+en los cuatro tipos. Calibración del 01-05 al 28-05-2024 y evaluación del 29-05 al 25-06-2024.
 
 ---
 

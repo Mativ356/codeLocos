@@ -15,8 +15,8 @@ import pandas as pd
 
 from . import tabla
 from .cliente_a import Corrida, cantidades
-from .nucleo import (CAL, CLAVES_ESCENARIO, EVA, HISTORIA_MIN, clasificar_demanda, combinar,
-                     corregir_quiebres, elegir_por_tipo, marcar_por_encargo, pronosticar_todos)
+from .nucleo import (CAL, CLAVES_ESCENARIO, EVA, HISTORIA_MIN, NOMBRES, clasificar_demanda, combinar,
+                     corregir_quiebres, elegir_por_tipo, marcar_por_encargo, pronosticar_todos, wape)
 
 DIAS_MINIMOS = 14          # menos que esto: la historia no alcanza (research D4)
 DIAS_MOTOR = 90            # desde aquí, motor completo: la configuración que midió el notebook (D4)
@@ -385,6 +385,44 @@ def filas_dueno(m: Matrices, escenario: str) -> list:
     return filas
 
 
+def wape_o_nada(real, pronostico, mascara) -> Optional[float]:
+    """WAPE, o None si en esos días no hubo venta que medir (el WAPE no está definido)."""
+    return float(wape(real, pronostico, mascara)) if real[mascara].sum() > 0 else None
+
+
+def diagnostico(motor: Motor, fechas: pd.DatetimeIndex) -> dict:
+    """Celda 42 del notebook: el modelo se elige por tipo con 4 semanas (calibración) y el error se
+    mide en las 4 siguientes (evaluación), que la elección no vio. Todas las cifras son `medido`."""
+    pron, real_bt, valido_bt, clase_a = motor.pron, motor.real_bt, motor.valido_bt, motor.corrida.clase_a
+
+    # celda 39 del notebook
+    en_cal = np.arange(CAL + EVA) < CAL
+    m_cal, m_eva = valido_bt & en_cal, valido_bt & ~en_cal
+
+    # celda 42 del notebook
+    eleccion_a = elegir_por_tipo(pron, real_bt, m_cal, clase_a)
+    F_agente_a = combinar(pron, eleccion_a)
+
+    agente = wape_o_nada(real_bt, F_agente_a, m_eva)
+    dueno = wape_o_nada(real_bt, pron['dueno'], m_eva)
+    por_tipo = []
+    for c in np.unique(clase_a):                     # celda 40 del notebook: el error según el tipo de demanda
+        filas = clase_a == c
+        por_tipo.append({'tipo': str(c), 'series': int(filas.sum()), 'modelo': NOMBRES[eleccion_a[filas][0]],
+                         'wape_agente': wape_o_nada(real_bt[filas], F_agente_a[filas], m_eva[filas]),
+                         'wape_dueno': wape_o_nada(real_bt[filas], pron['dueno'][filas], m_eva[filas])})
+    i_cal, i_eva = motor.INICIO_CAL, motor.INICIO_EVA
+    return {
+        'etiqueta': 'medido',
+        'calibracion': (fechas[i_cal].date(), fechas[i_eva - 1].date()),
+        'evaluacion': (fechas[i_eva].date(), fechas[i_eva + EVA - 1].date()),
+        'wape_agente': agente,
+        'wape_dueno': dueno,
+        'mejora': None if agente is None or not dueno else 1 - agente / dueno,
+        'por_tipo': por_tipo,
+    }
+
+
 def contar(filas: list) -> dict:
     conteo = dict.fromkeys(ORIGENES, 0)
     for f in filas:
@@ -415,4 +453,5 @@ def sugerir(tabla_ventas: pd.DataFrame, escenario: str, manana: Optional[pd.Data
 
     motor = correr_motor(m)
     filas = filas_manana(motor, m, escenario)
-    return Resultado(franja='motor', quiebres_corregidos=m.con_stock, filas=filas, conteo=contar(filas), **base)
+    return Resultado(franja='motor', quiebres_corregidos=m.con_stock, filas=filas, conteo=contar(filas),
+                     diagnostico=diagnostico(motor, m.fechas), **base)
