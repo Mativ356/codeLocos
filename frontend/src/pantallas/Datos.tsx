@@ -49,8 +49,8 @@ export default function Datos({ alBorrar }: { alBorrar: () => void }) {
                 <td className="px-5 py-3">{horaChile(a.subido)}</td>
                 <td className="px-3 py-3">{a.tipo === "historia" ? "Historia" : "Cierre del día"}{a.estado === "reemplazado" ? " · reemplazado" : ""}</td>
                 <td className="px-3 py-3">{a.veredicto ? VEREDICTO[a.veredicto] ?? a.veredicto : a.estado === "subido" ? "Sin revisar" : "—"}</td>
-                <td className="px-3 py-3">{a.resumen ? `${fechaCorta(a.resumen.desde)} a ${fechaCorta(a.resumen.hasta)}` : "—"}</td>
-                <td className="px-3 py-3 text-right">{a.resumen ? <Cifra valor={a.resumen.dias} decimales={0} etiqueta="medido"/> : "—"}</td>
+                <td className="px-3 py-3">{a.resumen?.desde ? `${fechaCorta(a.resumen.desde)} a ${fechaCorta(a.resumen.hasta)}` : "—"}</td>
+                <td className="px-3 py-3 text-right">{a.resumen?.dias != null ? <Cifra valor={a.resumen.dias} decimales={0} etiqueta="medido"/> : "—"}</td>
                 <td className="px-5 py-3 text-right">{a.resumen ? <Cifra valor={a.resumen.lineas} decimales={0} etiqueta="medido"/> : "—"}</td>
               </tr>))}</tbody>
           </table>

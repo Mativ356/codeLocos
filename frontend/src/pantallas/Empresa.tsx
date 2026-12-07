@@ -51,7 +51,7 @@ export default function Empresa({ usuario, alTerminar }: { usuario: Usuario; alT
           <div className="mt-8 rounded-2xl border border-[#dfe3dd] bg-white p-5 shadow-sm sm:p-7">
             {paso === 1 ? (
               <div className="space-y-5">
-                <Campo etiqueta="Nombre de la empresa" error={campos.nombre}><input name="empresa" value={empresa.nombre} onChange={(e) => setEmpresa({ ...empresa, nombre: e.target.value })} placeholder="Panadería La Espiga" className={ENTRADA}/></Campo>
+                <Campo etiqueta="Nombre de la empresa" error={campos.nombre}><input name="empresa" value={empresa.nombre} onChange={(e) => setEmpresa({ ...empresa, nombre: e.target.value })} placeholder="Nombre de tu negocio" className={ENTRADA}/></Campo>
                 <Campo etiqueta="¿Qué vendes?" error={campos.rubro}><select name="rubro" value={empresa.rubro} onChange={(e) => setEmpresa({ ...empresa, rubro: e.target.value })} className={ENTRADA}>{opciones.rubros.map((r) => <option key={r.codigo} value={r.codigo}>{r.nombre}</option>)}</select></Campo>
                 <div><span className="mb-2 block text-xs font-semibold">¿Cómo funciona tu negocio?</span><div className="grid gap-2 sm:grid-cols-3">{opciones.modos.map((m) => <button type="button" key={m.codigo} onClick={() => setEmpresa({ ...empresa, modo: m.codigo })} className={`rounded-xl border px-3 py-3 text-sm font-medium ${empresa.modo === m.codigo ? "border-[#4f7b5e] bg-[#edf4ed] text-[#28553a]" : "border-[#dde2dc] text-[#66736b]"}`}>{m.nombre}</button>)}</div></div>
               </div>

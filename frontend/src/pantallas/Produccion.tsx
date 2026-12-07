@@ -2,7 +2,7 @@
 // aprobación. La fecha, la franja «¿me sirve?» y quién aprobó salen de la API, no del diseño.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, descarga, ErrorApi, type Cifra as TipoCifra, type Opcion, type Opciones, type Panel } from "../api";
-import { fechaLarga, horaChile, numero, plural } from "../formato";
+import { fechaCorta, fechaLarga, horaChile, numero, plural } from "../formato";
 import { Aviso, Boton, Cargando, Cifra, ErrorCaja, Etiqueta, Icon } from "../ui";
 import Aprender, { TextoMejora, type Diagnostico } from "./Aprender";
 import Cierre from "./Cierre";
@@ -85,6 +85,7 @@ export default function Produccion({ panel, recargarPanel, irAResultados }: { pa
   const quien = filas.find(({ fila }) => fila.aprobada_por)?.fila;
   const atencion = new Set([...filas.filter(({ fila }) => fila.pestana === "revisar" || fila.necesita_numero).map(({ fila }) => fila.id)]).size;
   const cambiadas = filas.filter(({ fila }) => fila.cambiada).length;
+  const sinNumero = filas.filter(({ fila }) => fila.necesita_numero).length;
   const puedeCerrar = panel.paso === "cerrar_dia" && panel.fecha === prod.fecha;
 
   return (
@@ -123,7 +124,7 @@ export default function Produccion({ panel, recargarPanel, irAResultados }: { pa
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-[#ebe0d2] bg-[#faf4ec] px-4 py-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f4e4d2] text-[#a45b2d]"><Icon name="warning" size={19}/></div>
-            <div><p className="text-sm font-semibold text-[#66452f]">{atencion === 0 ? "Nada pide atención" : `${plural(atencion, "necesita", "necesitan")} atención`}</p><p className="mt-1 text-xs text-[#8b7566]">{prod.faltan_numeros.length > 0 ? `${plural(prod.faltan_numeros.length, "fila necesita", "filas necesitan")} un número tuyo` : "Revísalos antes de aprobar"}</p></div>
+            <div><p className="text-sm font-semibold text-[#66452f]">{atencion === 0 ? "Nada pide atención" : `${plural(atencion, "necesita", "necesitan")} atención`}</p><p className="mt-1 text-xs text-[#8b7566]">{sinNumero > 0 ? `${plural(sinNumero, "fila necesita", "filas necesitan")} un número tuyo` : atencion > 0 ? "Revísalos antes de aprobar" : "Puedes aprobar cuando quieras"}</p></div>
           </div>
         </div>
       )}
@@ -185,10 +186,11 @@ function FilaProduccion({ fila, motivos, bloqueada, falta, unidades, alCambiar, 
   alCambiar: (f: Fila) => void; alAprobar: () => void; verDetalle: () => void;
 }) {
   const actual = valorDe(fila);
-  const [texto, setTexto] = useState(actual === null ? "" : String(actual));
+  const enTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+  const [texto, setTexto] = useState(enTexto(actual));
   const [motivo, setMotivo] = useState(fila.motivo ?? "");
   const [error, setError] = useState<ErrorApi | null>(null);
-  useEffect(() => { setTexto(actual === null ? "" : String(actual)); setMotivo(fila.motivo ?? ""); }, [actual, fila.motivo]);
+  useEffect(() => { setTexto(enTexto(actual)); setMotivo(fila.motivo ?? ""); }, [actual, fila.motivo]);
 
   const escrito = texto.trim() === "" ? null : Number(texto.replace(",", "."));
   const distinto = escrito !== actual;
@@ -214,7 +216,7 @@ function FilaProduccion({ fila, motivos, bloqueada, falta, unidades, alCambiar, 
     }
   }
 
-  const sumar = (d: number) => setTexto(String(Math.max(0, Number(((escrito ?? 0) + d).toFixed(1)))));
+  const sumar = (d: number) => setTexto(enTexto(Math.max(0, Number(((escrito ?? 0) + d).toFixed(1)))));
   const columnas = fila.columnas ?? {};
   const problema = columnas["Problema de datos"];
   const atencion = fila.pestana === "revisar" || fila.necesita_numero;
@@ -243,7 +245,8 @@ function FilaProduccion({ fila, motivos, bloqueada, falta, unidades, alCambiar, 
               {!bloqueada && !aprobadaFila && <button title="Aprobar este producto" aria-label={`Aprobar ${fila.producto.nombre}`} onClick={aprobar} className="rounded-lg border border-[#cfe0ce] p-1.5 text-[#376244] hover:bg-[#f1f7ef]"><Icon name="check" size={14}/></button>}
             </div>
             {fila.propuesta ? <span className="text-[10px] text-[#8d9690]">Sugerida <Cifra valor={fila.propuesta.valor} etiqueta={fila.propuesta.etiqueta}/>{fila.redondeo ? ` · ${fila.redondeo}` : ""}</span>
-              : <span className="text-[10px] font-semibold text-[#a45b2d]">Sin sugerencia: escribe un número</span>}
+              : fila.necesita_numero ? <span className="text-[10px] font-semibold text-[#a45b2d]">Sin sugerencia: escribe un número</span>
+              : <span className="text-[10px] text-[#8d9690]">Sin sugerencia · el número es tuyo</span>}
             {distinto && !bloqueada && (
               <div className="flex items-center gap-1">
                 {pideMotivo && <select aria-label={`Motivo de ${fila.producto.nombre}`} value={motivo} onChange={(e) => setMotivo(e.target.value)} className="rounded-lg border border-[#dce1da] px-1.5 py-1 text-[10px]"><option value="">Motivo…</option>{motivos.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}</select>}
@@ -324,8 +327,8 @@ function Grafico({ serie }: { serie: Serie }) {
         {serie.con_pronosticos && <path d={linea(serie.agente)} fill="none" stroke="#2f7046" strokeWidth="2"/>}
         {serie.fechas.map((_, k) => <rect key={k} x={k * paso} y="0" width={paso} height={alto} fill="transparent" onMouseEnter={() => setSobre(k)}/>)}
       </svg>
-      <div className="mt-1 flex justify-between text-[9px] text-[#9aa29d]"><span>{serie.fechas[0]}</span><span>{serie.fechas[n - 1]}</span></div>
-      <p className="mt-2 h-4 text-[11px] text-[#5f6d65]">{i != null ? `${serie.fechas[i]} · venta ${numero(serie.venta[i])}${serie.con_pronosticos ? ` · motor ${numero(serie.agente?.[i])} · semana pasada ${numero(serie.dueno?.[i])}` : ""}` : "Pasa el mouse sobre el gráfico para ver cada día."}</p>
+      <div className="mt-1 flex justify-between text-[9px] text-[#9aa29d]"><span>{fechaCorta(serie.fechas[0])}</span><span>{fechaCorta(serie.fechas[n - 1])}</span></div>
+      <p className="mt-2 h-4 text-[11px] text-[#5f6d65]">{i != null ? `${fechaCorta(serie.fechas[i])} · venta ${numero(serie.venta[i])}${serie.con_pronosticos ? ` · motor ${numero(serie.agente?.[i])} · semana pasada ${numero(serie.dueno?.[i])}` : ""}` : "Pasa el mouse sobre el gráfico para ver cada día."}</p>
       {serie.supuestos?.map((s) => <p key={s} className="mt-1 text-[10px] text-[#8a938e]">{s} <Etiqueta tipo="supuesto"/></p>)}
     </div>
   );

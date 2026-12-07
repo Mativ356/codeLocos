@@ -1,8 +1,8 @@
 // «Así resultó el día» (Historia D): solo lee lo que guardó el cierre (`GET /api/resultados`).
-// Sin «se agotó a las 16:35»: el archivo no trae la hora del agotado.
+// Sin la hora en que se agotó cada producto: el archivo de la caja no la trae.
 import { useEffect, useState } from "react";
 import { api, ErrorApi } from "../api";
-import { fechaLarga, numero } from "../formato";
+import { fechaLarga, numero, plural } from "../formato";
 import { Aviso, Cargando, Cifra, ErrorCaja, Etiqueta, Icon } from "../ui";
 import { EstadoChip, type FilaCierre } from "./Cierre";
 
@@ -49,7 +49,7 @@ export default function Resultados() {
         <Tile valor={r.se_agotaron} texto="se agotaron" clase="bg-[#f5eae7] text-[#975247]" etiqueta="estimado"/>
         <Tile valor={r.total_sobro} texto="unidades sobraron en total" clase="bg-white text-[#2c3c33]" etiqueta="medido" decimales={1}/>
       </div>
-      {(r.no_se_produjo > 0 || r.revisar_datos > 0 || r.sin_estado > 0) && <p className="mt-3 text-xs text-[#748078]">Además: {r.no_se_produjo} no se produjeron, {r.revisar_datos} para revisar datos y {r.sin_estado} sin estado (sin lo producido) <Etiqueta tipo="medido"/></p>}
+      {(r.no_se_produjo > 0 || r.revisar_datos > 0 || r.sin_estado > 0) && <p className="mt-3 text-xs text-[#748078]">Además: {plural(r.no_se_produjo, "no se produjo", "no se produjeron")}, {plural(r.revisar_datos, "para revisar datos", "para revisar datos")} y {plural(r.sin_estado, "sin estado", "sin estado")} (sin lo producido) <Etiqueta tipo="medido"/></p>}
 
       <div className="mt-7 grid gap-5 lg:grid-cols-2">
         <section><p className="text-xs font-bold uppercase tracking-[0.11em] text-[#89928d]">Los que más sobraron</p><div className="mt-3 overflow-hidden rounded-2xl border border-[#dfe4dd] bg-white">{datos.destacados.mas_sobraron.length ? datos.destacados.mas_sobraron.map(fila) : <p className="p-5 text-sm text-[#7d8881]">No sobró nada.</p>}</div></section>

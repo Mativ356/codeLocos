@@ -1,5 +1,5 @@
-// Registro e inicio de sesión (Historia A). Del diseño se quitan «Continuar con Google»,
-// «¿La olvidaste?» y las cifras de marketing (spec 006, RF-001 y RF-003).
+// Registro e inicio de sesión (Historia A). Del diseño se quitan el ingreso con otra cuenta,
+// la recuperación de contraseña y las cifras de marketing, que no existen (spec 006, RF-001 y RF-003).
 import { useState, type FormEvent } from "react";
 import { api, ErrorApi } from "../api";
 import { Brand, Campo, ENTRADA, ErrorCaja, Icon } from "../ui";

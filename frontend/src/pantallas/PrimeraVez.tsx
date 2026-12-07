@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, descarga, ErrorApi, type Empresa, type Panel } from "../api";
 import { iniciales, type Usuario } from "../App";
-import { numero, plural } from "../formato";
+import { fechaCorta, numero, plural } from "../formato";
 import { Aviso, Boton, Brand, Cargando, Cifra, ErrorCaja, Etiqueta, Icon } from "../ui";
 import Productos from "./Productos";
 import Aprender from "./Aprender";
@@ -322,7 +322,7 @@ function Veredicto({ revision, plantilla, otroArchivo, seguir }: { revision: Rev
         {rechazado
           ? <div className="mt-7 flex flex-col gap-2 sm:flex-row"><Boton className="flex-1" onClick={otroArchivo}>Subir archivo corregido</Boton>{plantilla}</div>
           : <Boton className="mt-7 w-full" onClick={seguir}>Continuar y revisar productos <Icon name="arrow" size={16}/></Boton>}
-        {r && <p className="mt-4 text-center text-[11px] text-[#929a95]">{plural(r.lineas, "línea leída", "líneas leídas")} · del {r.desde} al {r.hasta}</p>}
+        {r && <p className="mt-4 text-center text-[11px] text-[#929a95]">{plural(r.lineas, "línea leída", "líneas leídas")} · del {fechaCorta(r.desde)} al {fechaCorta(r.hasta)}</p>}
       </div>
     </main>
   );
