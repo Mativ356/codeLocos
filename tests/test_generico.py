@@ -394,5 +394,45 @@ class TestAvisos(unittest.TestCase):
         self.assertTrue(any('3 filas sin dato de stock' in a for a in m.avisos))
 
 
+class TestEjemplo(unittest.TestCase):
+    """T028: los archivos que escribe `python preparar_ejemplo.py` (si faltan, la prueba falla)."""
+
+    SALIDA = RAIZ / 'salida' / 'ejemplo'
+
+    def leer(self, nombre):
+        ruta = self.SALIDA / nombre
+        if not ruta.exists():
+            raise AssertionError(f'Falta {ruta}: corra primero `python preparar_ejemplo.py`.')
+        return pd.read_csv(ruta, encoding='utf-8')
+
+    def test_tienda_demo_termina_hoy(self):
+        t = self.leer('tienda_demo.csv')
+        self.assertEqual(list(t.columns), preparar_ejemplo.COLUMNAS_NEGOCIO)
+        self.assertEqual(t['fecha'].max(), HOY.isoformat())
+        self.assertEqual(t['local'].nunique(), 1)
+
+    def test_cada_archivo_diario_trae_solo_su_dia(self):
+        demo = self.leer('tienda_demo.csv')['local'].iat[0]
+        for dia in preparar_ejemplo.DIAS_DEMO:
+            t = self.leer(f'dia_{dia:%Y-%m-%d}.csv')
+            self.assertEqual(list(t.columns), preparar_ejemplo.COLUMNAS_NEGOCIO)
+            self.assertEqual(set(t['fecha']), {f'{dia:%Y-%m-%d}'})
+            self.assertEqual(set(t['local']), {demo})
+
+    def test_la_demo_es_la_mediana(self):
+        mejora = self.leer('mejora_por_tienda.csv')
+        self.assertEqual(len(mejora), 40)
+        orden = mejora.sort_values('mejora', kind='stable').reset_index(drop=True)
+        demo = self.leer('tienda_demo.csv')['local'].iat[0]
+        self.assertEqual(orden.loc[preparar_ejemplo.POSICION_MEDIANA - 1, 'local'], demo)
+
+    def test_la_empresa_se_lee_con_el_motor(self):
+        t = self.leer('empresa_ejemplo.csv')
+        self.assertEqual(t['fecha'].max(), HOY.isoformat())
+        m = generico.armar_matrices(t, self.leer('empresa_ejemplo_manana.csv'))
+        self.assertEqual((m.D, m.ceros_asumidos, m.con_stock), (90, 0, True))
+        self.assertFalse(any('sin dato de stock' in a for a in m.avisos))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -280,22 +280,28 @@ la venta de mañana, y el último punto del dueño es la venta de hace una seman
 contracts/tabla-ventas.md y `docs/mejora-por-tienda.md`, e imprime la mejora mínima, mediana y
 máxima.
 
-- [ ] T024 [US5] En `preparar_ejemplo.py`, `main()` con `--datos` y `--salida`
+- [x] T024 [US5] En `preparar_ejemplo.py`, `main()` con `--datos` y `--salida`
   (contracts/script.md): si falta un archivo de datos, mensaje y código distinto de 0 sin escribir
   nada.
-- [ ] T025 [US5] Escribir `empresa_ejemplo.csv` y `empresa_ejemplo_manana.csv` (todas las
+- [x] T025 [US5] Escribir `empresa_ejemplo.csv` y `empresa_ejemplo_manana.csv` (todas las
   columnas, 40 tiendas, hasta el 2024-06-25).
-- [ ] T026 [US5] Medir cada tienda con `sugerir` sobre su tabla con solo fecha, local, producto,
+- [x] T026 [US5] Medir cada tienda con `sugerir` sobre su tabla con solo fecha, local, producto,
   categoría y cantidad (90 días: franja `motor`); escribir `mejora_por_tienda.csv` y
   `docs/mejora-por-tienda.md` (cifras `medido`, cita de FreshRetailNet, tienda de la demo
   marcada) y elegir la tienda mediana: ordenadas de menor a mayor mejora, la de la posición 20
   contando desde 1 (research D9); se imprime cuál es.
-- [ ] T027 [US5] Escribir `tienda_demo.csv` y los 7 archivos `dia_AAAA-MM-DD.csv` del 26-06 al
+- [x] T027 [US5] Escribir `tienda_demo.csv` y los 7 archivos `dia_AAAA-MM-DD.csv` del 26-06 al
   02-07, con las columnas de contracts/tabla-ventas.md.
-- [ ] T028 [P] [US5] En `tests/test_generico.py`, clase `TestEjemplo`: cada archivo diario trae
+- [x] T028 [P] [US5] En `tests/test_generico.py`, clase `TestEjemplo`: cada archivo diario trae
   solo su propia fecha, y `tienda_demo.csv` termina el 2024-06-25. Si los archivos no existen, la
   prueba falla con un mensaje que dice que hay que correr `python preparar_ejemplo.py` (no se
   salta, research D10).
+
+**Resultado (2026-12-07)**: `python preparar_ejemplo.py` corrió las 40 tiendas por separado, sin
+columnas de stock (7 a 24 s cada una). Mejora `medido`: mínima 8,8 %, mediana 20,1 % y máxima
+24,7 %. La tienda de la demo es la **768** (posición 20 de 40). Con todas las tiendas juntas y la
+corrección de quiebres, el notebook mide 25,4 %: corrida sola y sin columnas de stock, una tienda
+mejora menos. La tabla completa está en `docs/mejora-por-tienda.md`. T028: 4 pruebas OK.
 
 ---
 
