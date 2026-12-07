@@ -99,6 +99,9 @@ MEDIA_URL = "/media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Usuario propio con el correo como identificador, antes de la primera migración (D4).
+AUTH_USER_MODEL = "cuentas.Usuario"
+
 # Cookie de sesión y CSRF; el frontend pasa por el proxy de Vite, así que no hay CORS (D3).
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -122,6 +125,7 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.JSONParser",
         "rest_framework.parsers.MultiPartParser",
     ],
+    "EXCEPTION_HANDLER": "justo.api.manejar_excepcion",
 }
 
 # El motor corre en un hilo aparte; las pruebas pueden correrlo en el mismo hilo (D10).

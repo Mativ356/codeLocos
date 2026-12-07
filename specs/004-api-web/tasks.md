@@ -111,27 +111,27 @@ Las pruebas usan datos reales; los archivos con formato chileno se generan en la
 **Purpose**: lo que todas las historias necesitan. El usuario propio va antes de la primera
 migración (D4).
 
-- [ ] T006 `cuentas/models.py`:
+- [x] T006 `cuentas/models.py`:
   - `Usuario(AbstractBaseUser, PermissionsMixin)` con `correo` único (en minúsculas y sin espacios
     al borde), `nombre` y `creado`;
   - su `UsuarioManager` con `create_user` y `create_superuser`;
   - `USERNAME_FIELD = "correo"` (data-model).
-- [ ] T007 `empresas/models.py`:
+- [x] T007 `empresas/models.py`:
   - `Empresa` con rubro, modo y `vende_en_unidades`, y la propiedad `escenario` según RN-004;
   - `Local` con `dias` (JSON), `abre` y `cierra`;
   - las validaciones de data-model.
-- [ ] T008 [P] `ventas/models.py`: `ArchivoVentas`, `LineaProblema`, `Producto` y `Venta`, con sus
+- [x] T008 [P] `ventas/models.py`: `ArchivoVentas`, `LineaProblema`, `Producto` y `Venta`, con sus
   campos y restricciones (data-model): `Venta` única por local, producto y fecha; `Producto` único
   por empresa y nombre.
-- [ ] T009 [P] `jornadas/models.py` (las FK a `ventas` y `empresas` van como texto, por ejemplo
+- [x] T009 [P] `jornadas/models.py` (las FK a `ventas` y `empresas` van como texto, por ejemplo
   `"ventas.Producto"`, para no depender del orden):
   - `Corrida`, con la `UniqueConstraint` condicional de una corrida activa por empresa y el campo
     `proceso` (D10);
   - `Produccion` (única por empresa y fecha), `FilaProduccion`, `Cierre` y `FilaCierre`;
   - todos con borrado en cascada desde la empresa.
-- [ ] T010 Crear las migraciones iniciales (`makemigrations`) y comprobar que `migrate` corre en
+- [x] T010 Crear las migraciones iniciales (`makemigrations`) y comprobar que `migrate` corre en
   una base vacía.
-- [ ] T011 `justo/api.py` (convenciones del contrato), usado por todas las vistas:
+- [x] T011 `justo/api.py` (convenciones del contrato), usado por todas las vistas:
   - la vista `GET /api/csrf`;
   - un manejador de excepciones de DRF que da `{"error", "mensaje"}` o `{"error":
     "datos_invalidos", "campos"}`, y `403 {"error": "sin_sesion"}`;
@@ -139,13 +139,20 @@ migración (D4).
   - `buscar(modelo, empresa, id)`, que da `404 {"error": "no_existe"}` si el objeto no es de esa
     empresa (RF-047);
   - `cifra(valor, etiqueta)`.
-- [ ] T012 [P] Pruebas de `justo/api.py` en `backend/cuentas/tests/test_api.py`, llamando a
+  - **Además**: un CSRF que falla da `403 {"error": "csrf"}` con su mensaje, y una ruta que no
+    existe da el `404 no_existe` del contrato en JSON.
+- [x] T012 [P] Pruebas de `justo/api.py` en `backend/cuentas/tests/test_api.py`, llamando a
   las funciones directamente (todavía no hay rutas privadas):
   - `buscar` con un objeto de otra empresa da el mismo 404 que con un `id` que no existe;
   - `empresa_de` sin empresa da `409 sin_empresa`;
   - el manejador de excepciones da la forma del contrato.
 
 **Checkpoint**: `migrate` corre; `python manage.py test` pasa; las 76 de la raíz siguen.
+
+- **Resultado (2026-12-07)**: `migrate` corre en una base vacía y la deja en WAL; 17 pruebas OK
+  en 9 s. Comprobado a mano: un local repetido con otras mayúsculas y espacios, un local que
+  cierra antes de abrir y una segunda corrida activa chocan con la base; borrar la cuenta borra
+  todo en cascada. `FilaCierre` lleva además `tipo` (data-model).
 
 ---
 

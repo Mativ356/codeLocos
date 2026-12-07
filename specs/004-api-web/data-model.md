@@ -179,6 +179,7 @@ nuevo.
 |---|---|---|
 | cierre | FK | |
 | local, producto | FK | |
+| tipo | elección | `un_dia` o `varios_dias`; el contrato lo devuelve en «deducir» y «resultados» |
 | sugerida | número o vacío | la propuesta para aprobar (RF-043) |
 | aprobada | número o vacío | vacío en `varios_dias` |
 | producido | número o vacío | vacío si es de varios días y no se escribió (RF-035) |
