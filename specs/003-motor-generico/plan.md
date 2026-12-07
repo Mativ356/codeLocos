@@ -1,6 +1,6 @@
 # Implementation Plan: Motor genérico
 
-**Branch**: `main` (sin rama propia) | **Date**: 2026-12-07 | **Spec**: [spec.md](spec.md)
+**Branch**: `003-motor-generico` | **Date**: 2026-12-07 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/003-motor-generico/spec.md`
 

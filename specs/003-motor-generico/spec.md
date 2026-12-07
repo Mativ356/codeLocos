@@ -1,12 +1,12 @@
 # Feature Specification: Motor genérico
 
-**Feature Branch**: `main` (sin rama propia, como 001 y 002)
+**Feature Branch**: `003-motor-generico`
 
 **Created**: 2026-12-07
 
 **Status**: Draft
 
-**Input**: Servilleta 003 de Matías (aprobada el 2026-12-07). Hoy el motor solo corre con
+**Input**: [Servilleta 003](servilleta.md) de Matías (aprobada el 2026-12-07). Hoy el motor solo corre con
 FreshRetailNet (cliente A). Se quiere que corra con las ventas de cualquier negocio que produce
 perecibles, **sin cambiar el motor**: las mismas reglas de la spec 001 (RO-001 a RO-038) y la
 misma tabla de la spec 002, aplicadas a una tabla de ventas cualquiera.
