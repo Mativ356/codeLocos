@@ -1,8 +1,10 @@
-"""Productos y corrida del motor (contracts/api.md, «Productos» y «Aprender»).
+"""El día a día (contracts/api.md): productos, aprender, diagnóstico, producción, cierre y
+resultados. Las reglas viven en `motor`, `aprobar`, `cierre` y `resultados`; aquí solo las vistas.
 
 Los productos son de `ventas`, pero confirmarlos lanza el motor, así que sus vistas van aquí:
 `jornadas` depende de `ventas` y no al revés.
 """
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -10,22 +12,19 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from empresas.models import Local
 from empresas.panel import ultima_fecha
 from empresas.serializers import costos
-from django.core.files.base import ContentFile
-
-from jornadas import aprobar, cierre, motor
+from jornadas import aprobar, cierre, motor, resultados
 from jornadas.models import Corrida, FilaProduccion, MotivoCambio, Produccion
 from jornadas.reglas import redondear
-from empresas.models import Local
 from justo.api import Conflicto, NoExiste, buscar, cifra, empresa_de
 from justo.descargas import respuesta_csv
+from produccion.nucleo import CLAVES_ESCENARIO
 from ventas import columnas as col
 from ventas.lectura import ErrorLectura
-from ventas.models import ArchivoVentas
+from ventas.models import ArchivoVentas, Producto, Venta
 from ventas.views import MENSAJE_YA_REVISADO, asignacion_de, error_lectura, leer_archivo, recibir_archivo
-from produccion.nucleo import CLAVES_ESCENARIO
-from ventas.models import Producto, Venta
 
 MENSAJE_CONFIRMADO = (
     "Estos productos ya están confirmados y no se pueden cambiar: {nombres}."
@@ -485,3 +484,10 @@ class CierreVista(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class ResultadosVista(APIView):
+    """`GET /api/resultados`: cómo resultó el último día cerrado (RF-042 a RF-044)."""
+
+    def get(self, request):
+        return Response(resultados.resultados(empresa_de(request)))

@@ -472,17 +472,36 @@ Guarda el cierre (RF-039 a RF-041).
 
 ### `GET /api/resultados`
 
-El último día cerrado (RF-043, RF-044, RN-009, RN-010).
+El último día cerrado (RF-042 a RF-044, RN-009, RN-010). Solo lee lo que guardó el cierre: no
+vuelve a calcular nada.
 
 ```json
-{"fecha": "2024-06-26", "no_abrio": false, "dia_raro": null,
- "resumen": {"quedaron_bien": 20, "sobraron": 9, "se_agotaron": 3, "no_se_produjo": 1,
-             "revisar_datos": 0, "total_sobro": 12.4},
- "destacados": {"mas_sobraron": [...3 productos...], "se_agotaron": [...]},
- "productos": [...las filas de deducir, ya guardadas...],
+{"fecha": "2024-06-26", "no_abrio": false, "produjo_lo_aprobado": true, "dia_raro": null,
+ "resumen": {"quedaron_bien": 1, "sobraron": 20, "se_agotaron": 7, "no_se_produjo": 1,
+             "revisar_datos": 4, "sin_estado": 0, "total_sobro": 7.9},
+ "destacados": {"mas_sobraron": [...hasta 3 filas...], "se_agotaron": [...]},
+ "productos": [{...la fila de deducir..., "cambiada": true, "motivo": "evento", "acerto": "cambio"}],
  "aviso_motor": "Lo producido y lo agotado se guardan, pero el motor todavía no los usa: sin la hora del agotado no se sabe cuánto faltó.",
  "etiquetas": {...}}
 ```
+
+- **`productos`**: las filas de `deducir`, en el mismo orden (las de la producción en su orden y,
+  después, las que solo venían en el archivo), con dos campos más:
+  - `cambiada`: la persona aprobó otra cantidad que la propuesta, comparadas como en RN-008;
+  - `motivo`: el del cambio (RF-028), solo si `cambiada`.
+
+  `acerto` viene donde hubo cambio y el estado es «se agotó», «quedó bien» o «sobró» (RN-010).
+  `nuevo` es un producto que no estaba en la producción y sigue en propuesta, como en
+  `GET /api/productos`.
+- **`resumen`**: cuántas filas hay en cada estado (RN-009). `sin_estado` cuenta las filas sin lo
+  producido (varios días sin escribirlo, o un producto nuevo). `total_sobro` suma los `sobro` ya
+  redondeados; «revisar datos» no suma. Si el local no abrió, todas las cuentas son 0 y
+  `no_abrio` es `true`.
+- **`destacados`** (RF-043), con la misma fila que `productos`:
+  - `mas_sobraron`: las 3 filas que más sobraron, en cantidad, y a igual cantidad por nombre del
+    producto como texto («116» antes que «44») y después por local; una fila que sobró 0 no entra;
+  - `se_agotaron`: todas las agotadas, por nombre.
+- **`409 {"error": "sin_cierre"}`**: todavía no hay un día cerrado.
 
 ---
 
@@ -519,6 +538,7 @@ Las etiquetas de cada cifra, por ruta (RN-011). Las fechas y los textos no lleva
 | `POST /api/cierre/archivo` | `lineas_del_dia`, `otras_fechas.lineas`, `problemas[].lineas` | medido |
 | `POST /api/cierre/deducir`, `GET /api/resultados` | `vendido` | medido; con origen `sin_lineas`, supuesto |
 | | `producido`, `sobro`, `aprobada`, `resumen.*` | medido |
+| | `destacados.*` | las mismas de `productos[]` |
 | | `sugerida` | como en la producción |
 | | `estado = se_agoto` | estimado |
 | | `acerto` | medido si no se agotó; estimado si se agotó |

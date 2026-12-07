@@ -704,7 +704,7 @@ la producción del 27-06-2024.
 **Independent Test**: con el cierre de la demo y una cantidad cambiada a mano, las reglas dan lo
 calculado a mano.
 
-- [ ] T052 [G] `GET /api/resultados`:
+- [x] T052 [G] `GET /api/resultados`:
   - **`resumen`**: las cuentas por estado y el total que sobró.
   - **`destacados`**:
     - los 3 que más sobraron, en cantidad, y a igual cantidad por nombre;
@@ -713,9 +713,39 @@ calculado a mano.
   - **`dia_raro`**.
   - **`aviso_motor`** (RF-042).
   - **Las etiquetas.**
-- [ ] T053 [P] [G] Pruebas en `backend/jornadas/tests/test_resultados.py`:
+- [x] T053 [P] [G] Pruebas en `backend/jornadas/tests/test_resultados.py`:
   - **Un cierre armado a mano**: el orden de los destacados, el desempate y las etiquetas.
   - **La demo**: el producto cambiado trae `acerto`, y viene `aviso_motor` (RF-042).
+
+- **Resultado (2026-12-07)**: 251 pruebas OK en 99 s (16 nuevas). Las reglas viven en
+  `backend/jornadas/resultados.py`, que solo lee lo que el cierre guardó.
+  - **Un cierre armado a mano**: 8 productos con lo producido y lo vendido elegidos para dar
+    cada estado. Tres empatan en 4 sobrantes, así que entran «116» y «44» y queda fuera «berlin».
+    El total que sobró es 19, y el cambio con su motivo trae `acerto`.
+  - **La demo** cierra el 26-06-2024 con dos cambios hechos a mano:
+    - el 280: propuesta 2,2, se aprueban 4,5 y se venden 4,1; «quedó bien» y acierta el cambio;
+    - el 834: propuesta 1,8, se aprueban 1,2 y se venden 1,2; «se agotó» y no se sabe quién
+      acertó (escenario 3 de la Historia G).
+  - **El resumen de la demo, contado a mano**: 1 quedó bien, 20 sobraron, 7 se agotaron, 1 no se
+    produjo y 4 en «revisar datos», con un total que sobró de 7,9.
+  - **Los destacados**: el 541 sobró 1,3; el 120 y el 188 empatan en 0,6 y van por nombre.
+- **Decisiones al implementar**:
+  - Las filas son las de `deducir`, en el mismo orden, con dos campos más:
+    - `cambiada`: se compara la propuesta con lo aprobado como en RN-008;
+    - `motivo`: el del cambio, solo si hubo cambio.
+
+    Así la pantalla sabe dónde hubo cambio aunque `acerto` no se calcule, por ejemplo en
+    «revisar datos».
+  - `nuevo` en resultados es un producto que no estaba en la producción y sigue en propuesta, como
+    en `GET /api/productos`; al guardar, los nuevos ya tienen su `id`.
+  - `resumen.sin_estado` cuenta las filas sin lo producido, para que las cuentas sumen el total.
+    Si el local no abrió, todas son 0 y lo dice `no_abrio`.
+  - `total_sobro` suma en `Decimal` los `sobro` ya redondeados: la suma es exacta (7,9, no
+    7,8999…).
+  - En «los que más sobraron», una fila que sobró 0 no entra. A igual cantidad van por nombre
+    como texto y después por local, porque hay una fila por local.
+  - La respuesta también trae `produjo_lo_aprobado`.
+  - Nuevo `409 sin_cierre` (contrato).
 
 ---
 

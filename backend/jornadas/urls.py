@@ -19,4 +19,5 @@ urlpatterns = [
     path("cierre/archivo", views.CierreArchivoVista.as_view()),
     path("cierre/archivo/<int:id>/asignacion", views.CierreAsignacionVista.as_view()),
     path("cierre/deducir", views.DeducirVista.as_view()),
+    path("resultados", views.ResultadosVista.as_view()),
 ]
