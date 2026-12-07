@@ -361,22 +361,22 @@ RF-021).
 
 **Independent Test**: confirmar los productos de la demo y ver la corrida llegar a «listo».
 
-- [ ] T028 [C] `jornadas/motor.py`, armar la tabla:
+- [x] T028 [C] `jornadas/motor.py`, armar la tabla:
   - `tabla_para_motor(empresa)` arma el `DataFrame` (`fecha`, `local`, `producto`, `categoria` y
     `cantidad`) con los productos que entran (RF-019).
   - Asegura el rango completo con filas en 0 en los extremos (RN-015, D9) y devuelve cuántas
     agregó.
   - Productos, locales y categorías van como texto.
-- [ ] T029 [P] [C] `jornadas/reglas.py` (puro, D12, D13):
+- [x] T029 [P] [C] `jornadas/reglas.py` (puro, D12, D13):
   - **`propuesta(sugerida, unidades, razon_critica)`**: aplica RN-003 desde el valor con 1
     decimal, con `ceil`, `floor` o la mitad hacia arriba;
   - **`redondear(x, unidades)`**: RN-008.
-- [ ] T030 [P] [C] Pruebas de `reglas.propuesta` en `backend/jornadas/tests/test_reglas.py`:
+- [x] T030 [P] [C] Pruebas de `reglas.propuesta` en `backend/jornadas/tests/test_reglas.py`:
   - 12,3 con panadería da 13 y con frutas da 12;
   - 12,04 se muestra 12,0 y da 12 con los dos escenarios;
   - sin unidades, queda con 1 decimal;
   - una fila sin sugerida no tiene propuesta.
-- [ ] T031 [C] `jornadas/motor.py`, lanzar y correr:
+- [x] T031 [C] `jornadas/motor.py`, lanzar y correr:
   - **`lanzar(empresa, motivo)`**:
     - antes, marca `fallo` las activas de otro proceso o con más de 10 minutos (D10);
     - crea la `Corrida` en `en_cola` con el `proceso` actual y, si choca con la restricción,
@@ -393,7 +393,7 @@ RF-021).
     - pasa a `listo`.
   - **Si falla**: pasa a `fallo`, con un mensaje para la persona, y el detalle va al log.
   - **Si la empresa ya no existe** al guardar, no guarda nada (RF-046).
-- [ ] T032 [C] `armar_filas(produccion, resultado)`, en `jornadas/motor.py`:
+- [x] T032 [C] `armar_filas(produccion, resultado)`, en `jornadas/motor.py`:
   - **Filas de un día**:
     - copian las 9 columnas del motor;
     - guardan el `orden`;
@@ -401,7 +401,7 @@ RF-021).
     - cuentan `lineas_descartadas` y `dias_descartados` del producto (RF-025).
   - **Filas de varios días** (RF-026): `vendido_semana_pasada` es la venta del mismo local y
     producto en la fecha − 7.
-- [ ] T033 [C] Vistas de productos:
+- [x] T033 [C] Vistas de productos:
   - **`GET /api/productos`**:
     - venta media `medido` (RF-017);
     - la marca `nuevo` para los que llegaron en un cierre.
@@ -411,13 +411,13 @@ RF-021).
     producción, lanza la corrida (RF-020); `409 sin_productos_motor` si ninguno entraría al
     motor.
   - **Panel**: agregar el paso `aprendiendo`.
-- [ ] T034 [C] Vistas de la corrida:
+- [x] T034 [C] Vistas de la corrida:
   - **`GET /api/corrida`**:
     - devuelve la descripción de los pasos (RF-020);
     - marca `fallo` una corrida activa de otro proceso o de más de 10 minutos.
   - **`POST /api/corrida/reintentar`** (RF-021).
   - **Panel**: agregar los pasos `fallo` y `aprobar`.
-- [ ] T035 [P] [C] Pruebas en `backend/jornadas/tests/test_motor.py`:
+- [x] T035 [P] [C] Pruebas en `backend/jornadas/tests/test_motor.py`:
   - **Rango completo**: con un producto de varios días que es el único que vende el último día, la
     fecha sugerida no cambia (RN-015).
   - **Una sola corrida activa**: dos `lanzar` seguidos dejan una sola.
@@ -431,7 +431,7 @@ RF-021).
     - la venta media con `primera_fecha` (RF-017);
     - `PATCH` por `ids` y por `categoria`;
     - `409 producto_confirmado`.
-- [ ] T036 [C] Prueba de igualdad (SC-002) en `backend/jornadas/tests/test_igualdad.py`, con
+- [x] T036 [C] Prueba de igualdad (SC-002) en `backend/jornadas/tests/test_igualdad.py`, con
   `tienda_demo.csv` subida y confirmada. La producción guardada es igual, fila por fila, a
   `generico.sugerir(tabla_para_motor(empresa), "panaderia").filas`:
   - las 9 columnas;
@@ -442,6 +442,37 @@ RF-021).
   que un error de `tabla_para_motor` no pase en los dos lados. **Si falla, se detiene todo.**
 
 **Checkpoint**: la demo llega a una corrida `listo` con su producción, igual al motor.
+
+- **Resultado (2026-12-07)**: 165 pruebas OK en 36 s (50 nuevas). **T036 pasa**: las 33 filas
+  guardadas son iguales, columna por columna, a `generico.sugerir` con `tabla_para_motor` y con
+  `tienda_demo.csv` leído directo, con el mismo orden y el mismo local. Con el servidor real y el
+  hilo de verdad (`curl`): confirmar → `en_cola` → `listo` en 12 s (SC-006 pide menos de 60) y el
+  panel en `aprobar` para el 2024-06-26 con 33 filas.
+- **Hallazgo al comparar las tablas** (`medido`): el CSV de la demo trae 15 cantidades con 17
+  dígitos («1.3599999999999999»). `pd.to_numeric`, que usa el motor al leer el CSV directo, se
+  aleja en el último dígito en esas 15 (da 1.36); `float`, que usa la app, da el número exacto
+  del texto. La producción sale igual con las dos lecturas. La comparación de tablas lee el texto
+  con `float`, exacta, sin tolerancia; una prueba deja medida la diferencia.
+- **Decisiones al implementar**:
+  - Filas agregadas en los extremos (D9): el motor no las cuenta como combinaciones sin fila, así
+    que se **suman** a su número (`ceros_asumidos` = el del motor + las agregadas) y el supuesto
+    se rehace con ese número. El resultado guarda `filas_agregadas`.
+  - La fila en 0 de un extremo va al primer local y producto en orden alfabético.
+  - La columna `categoria` va al motor solo si algún producto tiene categoría; una vacía va sin
+    dato y el motor la muestra como «sin categoría».
+  - Si el motor no entrega filas (menos de 14 días), la corrida queda `fallo` con su mensaje.
+  - `nuevo` (RF-041) se deduce sin un campo más: está en propuesta y la empresa ya confirmó otros.
+  - `PATCH` por `categoria` cambia las propuestas de esa categoría; si no le queda ninguna, da
+    `409 producto_confirmado`. Con `ids`, uno confirmado da 409 y uno ajeno da 404.
+  - Confirmar con producción ya hecha responde `200` sin aprender; con una corrida activa, `200`
+    con esa.
+  - Nuevos `409 sin_corrida` y `409 nada_que_reintentar`; el panel trae `fecha` (contrato).
+  - Las líneas descartadas de una fila cuentan las de todos los archivos vigentes de la empresa
+    (historia y, desde la Historia F, cierres).
+  - `vendido_semana_pasada` de una fila de varios días: sin venta ese día dentro de la historia es
+    0 (RN-007); antes de la historia, vacío.
+  - Las vistas de productos van en `jornadas` (confirmar lanza el motor), para que `ventas` no
+    dependa de `jornadas`.
 
 ---
 

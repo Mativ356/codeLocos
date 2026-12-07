@@ -115,7 +115,7 @@ productos, el anterior pasa a `reemplazado` y se borran sus ventas y líneas (RF
 | motivo | elección | `productos_confirmados`, `cierre`, `reintento` |
 | creada, iniciada, terminada | marcas de tiempo | |
 | error | texto o vacío | mensaje para la persona; el detalle técnico va al log |
-| resultado | JSON o vacío | del `Resultado` de la spec 003: franja, días de historia, semanas faltantes, fecha sugerida, escenario, supuestos, avisos, conteo, diagnóstico y series |
+| resultado | JSON o vacío | del `Resultado` de la spec 003: franja, días de historia, semanas faltantes, fecha sugerida, escenario, supuestos, avisos, conteo, diagnóstico y series; más `filas_agregadas`, las filas en 0 de los extremos (D9), ya sumadas a `ceros_asumidos` |
 
 **Transiciones**: `en_cola` → `aprendiendo` → `listo` o `fallo`; `fallo` → (reintento) una corrida
 nueva en `en_cola`. Una activa de otro proceso del servidor, o con más de 10 minutos, pasa a

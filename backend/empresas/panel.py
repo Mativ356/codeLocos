@@ -3,12 +3,16 @@
 Los pasos se agregan con sus historias:
 - `subir_ventas` (A): no hay archivo, el último se rechazó o su original venció;
 - `confirmar_columnas` (B): hay un archivo subido sin revisar;
-- `revisar_productos` (B): el archivo se aprobó y faltan confirmar los productos.
+- `revisar_productos` (B): el archivo se aprobó y faltan confirmar los productos;
+- `aprendiendo` (C): hay una corrida en cola o aprendiendo;
+- `fallo` (C): la última corrida falló o quedó a medias; se puede reintentar;
+- `aprobar` (C): hay una producción pendiente para su fecha (`fecha`).
 """
 from django.db.models import Max
 from django.utils import timezone
 
 from produccion.generico import DIAS_MINIMOS, DIAS_MOTOR
+from jornadas.models import Corrida, Produccion
 from ventas.historia import hay_productos_confirmados
 from ventas.models import ArchivoVentas, Venta
 
@@ -79,11 +83,19 @@ def datos_archivo(archivo):
     return {"id": archivo.id, "estado": archivo.estado, "veredicto": archivo.veredicto or None}
 
 
+def datos_produccion(produccion):
+    if produccion is None:
+        return None
+    return {"id": produccion.id, "fecha": produccion.fecha.isoformat(), "estado": produccion.estado}
+
+
 def armar_panel(empresa, ahora=None):
+    from jornadas.motor import datos_corrida, marcar_a_medias  # el motor importa sklearn
+
     disponible = {"subir_ventas": True, "produccion": False, "resultados": False, "datos": False}
     avisos = []
     archivo = archivo_vigente(empresa)
-    paso = "subir_ventas"
+    paso, fecha, corrida, produccion = "subir_ventas", None, None, None
     if archivo is not None and archivo.estado == ArchivoVentas.Estado.SUBIDO:
         if archivo.original:
             paso = "confirmar_columnas"
@@ -91,17 +103,29 @@ def armar_panel(empresa, ahora=None):
             avisos.append(AVISO_ORIGINAL_VENCIDO)
     elif archivo is not None and archivo.aprobado:
         disponible["datos"] = True
-        if not hay_productos_confirmados(empresa):
-            paso = "revisar_productos"
+        paso = "revisar_productos"
+        if hay_productos_confirmados(empresa):
+            marcar_a_medias(empresa, ahora)
+            corrida = Corrida.objects.filter(empresa=empresa).first()
+            produccion = Produccion.objects.filter(empresa=empresa).first()
+            disponible["produccion"] = produccion is not None
+            if corrida is not None and corrida.activa:
+                paso = "aprendiendo"
+            elif corrida is not None and corrida.estado == Corrida.Estado.FALLO:
+                paso = "fallo"
+            elif produccion is not None:
+                paso, fecha = "aprobar", produccion.fecha.isoformat()
+            # Sin corrida ni producción, confirmar de nuevo la lanza: queda en revisar_productos.
     aviso = aviso_dia_incompleto(empresa, ahora)
     if aviso:
         avisos.append(aviso)
     return {
         "paso": paso,
+        "fecha": fecha,
         "disponible": disponible,
         "archivo": datos_archivo(archivo),
-        "corrida": None,
-        "produccion": None,
+        "corrida": datos_corrida(corrida),
+        "produccion": datos_produccion(produccion),
         "ultimo_cierre": None,
         "requisitos": requisitos(empresa),
         "avisos": avisos,

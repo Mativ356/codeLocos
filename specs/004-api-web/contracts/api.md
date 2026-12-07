@@ -100,7 +100,7 @@ Crea o actualiza la empresa con sus locales (RF-004, RF-005).
 Dice en qué paso está la empresa y qué se puede hacer (RF-006).
 
 ```json
-{"paso": "subir_ventas",
+{"paso": "subir_ventas", "fecha": null,
  "disponible": {"subir_ventas": true, "produccion": false, "resultados": false, "datos": false},
  "archivo": null, "corrida": null, "produccion": null, "ultimo_cierre": null,
  "requisitos": {"columnas": ["fecha", "producto", "cantidad"],
@@ -112,7 +112,10 @@ Dice en qué paso está la empresa y qué se puede hacer (RF-006).
 ```
 
 - **`paso`**: `subir_ventas`, `confirmar_columnas`, `revisar_productos`, `aprendiendo`,
-  `aprobar` (con su fecha), `cerrar_dia` (con su fecha) o `fallo`.
+  `aprobar` (con su fecha), `cerrar_dia` (con su fecha) o `fallo`. La fecha va en `fecha`
+  (`AAAA-MM-DD`); en los otros pasos es `null`.
+- **`corrida`**: la última, como en `GET /api/corrida`; **`produccion`**: la última,
+  `{"id", "fecha", "estado"}`. Las dos son `null` mientras no hay productos confirmados.
 - **`avisos`**: incluye el de día incompleto (RN-001).
 - **`requisitos`**: lo que la app pide del archivo (RF-007).
 
@@ -194,7 +197,11 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
  "confirmados": false}
 ```
 
-`nuevo` marca los que llegaron en un cierre y esperan confirmación (RF-041).
+- `nuevo` marca los que llegaron en un cierre y esperan confirmación (RF-041): los que están en
+  propuesta cuando la empresa ya confirmó otros.
+- `venta_media` va con 1 decimal (la mitad hacia arriba); sin ninguna venta mayor que 0, es 0.
+- `confirmados` es verdadero si hay productos y ninguno queda en propuesta.
+- `etiquetas`: `productos[].venta_media` y `conteo.*`, `medido`.
 
 ### `PATCH /api/productos`
 
@@ -202,16 +209,22 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
 {"ids": [3, 4]} | {"categoria": "12"}, "duracion": "varios_dias", "se_vende": false
 ```
 
-- Cambia varios a la vez (RF-018), solo productos con la duración en propuesta.
+- Cambia varios a la vez (RF-018), solo productos con la duración en propuesta. Va `ids` o
+  `categoria` (uno de los dos) y `duracion`, `se_vende` o los dos.
+- Por `categoria` se cambian las propuestas de esa categoría; los confirmados no se tocan.
 - Devuelve lo mismo que `GET`.
-- `409 {"error": "producto_confirmado", "productos": [...]}` si alguno ya está confirmado; no
-  cambia nada.
+- `409 {"error": "producto_confirmado", "mensaje", "productos": [{"id", "nombre"}]}`: con `ids`,
+  si alguno ya está confirmado; con `categoria`, si ninguno de esa categoría está en propuesta.
+  No cambia nada.
+- `404 no_existe` si algún `id` no es de la empresa (RF-047); `400 datos_invalidos` si la
+  categoría no tiene productos.
 
 ### `POST /api/productos/confirmar`
 
 - Confirma todas las propuestas.
-- La primera vez lanza la corrida (RF-020).
-- `202 {"corrida": {...}}`, o `200` si no hacía falta aprender.
+- Si la empresa todavía no tiene producción, lanza la corrida (RF-020): `202 {"corrida": {...}}`.
+- `200 {"corrida": {...}}` si no hacía falta aprender (ya hay producción: los confirmados entran
+  la próxima vez que aprenda, RF-019) o si ya había una corrida activa (se devuelve esa).
 - `409 {"error": "sin_productos_motor"}`: ningún producto entraría al motor (todos de varios días
   o que ya no se venden); no se confirma nada (RF-018).
 
@@ -223,18 +236,22 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
 
 ```json
 {"id": 12, "estado": "aprendiendo", "motivo": "productos_confirmados",
- "creada": "...", "terminada": null, "error": null,
+ "creada": "...", "iniciada": "...", "terminada": null, "error": null,
  "pasos": ["Agrupa los productos según cómo se venden", "Prueba modelos",
            "Los compara con repetir la semana pasada en las últimas 4 semanas", "Calcula las cantidades"]}
 ```
 
-`estado`: `en_cola`, `aprendiendo`, `listo` o `fallo` (RF-020). Los pasos son una descripción,
-sin avance (RF-020).
+- `estado`: `en_cola`, `aprendiendo`, `listo` o `fallo` (RF-020). Los pasos son una descripción,
+  sin avance (RF-020).
+- Una activa de otro proceso del servidor, o con más de 10 minutos, pasa a `fallo` al consultarla,
+  con su `error` (D10).
+- `409 {"error": "sin_corrida"}`: todavía no hay ninguna.
 
 ### `POST /api/corrida/reintentar`
 
 - `202 {"corrida"}`, solo si la última corrida falló (RF-021).
-- `409 {"error": "corrida_activa"}`.
+- `409 {"error": "corrida_activa"}`, `409 {"error": "nada_que_reintentar"}` (la última terminó
+  bien) o `409 {"error": "sin_corrida"}`.
 
 ---
 
