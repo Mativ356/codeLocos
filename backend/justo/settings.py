@@ -4,6 +4,7 @@ Los secretos se leen de `backend/.env` (RN-013), que no se sube al repositorio. 
 `backend/.env.example`.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -74,7 +75,8 @@ WSGI_APPLICATION = "justo.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        # JUSTO_BD: otra base, para la prueba de punta a punta del frontend (spec 006, D6).
+        "NAME": os.environ.get("JUSTO_BD") or BASE_DIR / "db.sqlite3",
         "OPTIONS": {
             "init_command": "PRAGMA journal_mode=WAL;",
             "transaction_mode": "IMMEDIATE",
@@ -103,7 +105,7 @@ TIME_ZONE = "America/Santiago"
 USE_I18N = True
 USE_TZ = True
 
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ["JUSTO_MEDIA"]) if os.environ.get("JUSTO_MEDIA") else BASE_DIR / "media"
 MEDIA_URL = "/media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -151,9 +153,13 @@ IA_EXTRAS = json.loads(_ENV.get("IA_EXTRAS") or "{}")
 IA_TIMEOUT = float(_ENV.get("IA_TIMEOUT") or 15)
 IA_PARTES = [p.strip() for p in (_ENV.get("IA_PARTES") or "columnas,duracion,explicacion").split(",") if p.strip()]
 IA_TANDA = int(_ENV.get("IA_TANDA") or 40)
-IA_ACTIVA = bool(IA_BASE_URL and DASHSCOPE_API_KEY) and not PRUEBAS
+# JUSTO_IA=0 apaga la IA sin tocar backend/.env (la prueba de punta a punta del frontend, D6).
+IA_ACTIVA = bool(IA_BASE_URL and DASHSCOPE_API_KEY) and not PRUEBAS and os.environ.get("JUSTO_IA") != "0"
 TYPESAFE_API_KEY = _ENV.get("TYPESAFE_API_KEY", "")
 IA_JEV_UMBRAL = float(_ENV.get("IA_JEV_UMBRAL") or 0.8)
+
+# El frontend ya armado (`npm run build`), que Django sirve en `/` (spec 006, D5).
+FRONTEND_DIST = RAIZ_REPO / "frontend" / "dist"
 
 LOGGING = {
     "version": 1,
