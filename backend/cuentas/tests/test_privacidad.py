@@ -122,6 +122,9 @@ OTRAS = (
     "api/cuenta/borrar", "api/productos/confirmar", "api/corrida/reintentar", "api/produccion/aprobar",
     "api/produccion/reabrir", "api/cierre", "api/cierre/archivo", "api/cierre/deducir",
 )
+# Las pantallas (spec 006): solo archivos de `frontend/dist`, iguales para todos y sin datos de
+# ninguna empresa; no atiende `api/` (`justo/tests/test_frontend.py`).
+ESTATICAS = (r"^(?!api/)(?P<ruta>.*)$",)
 
 
 def llamar(cliente, ruta, id):
@@ -149,7 +152,7 @@ class ConDosEmpresas(ConMediaTemporal, TestCase):
 class RutasTest(ConDosEmpresas):
     def test_todas_las_rutas_estan_revisadas(self):
         todas = set(rutas())
-        self.assertEqual(todas, set(CON_ID) | set(LECTURAS) | set(OTRAS))
+        self.assertEqual(todas, set(CON_ID) | set(LECTURAS) | set(OTRAS) | set(ESTATICAS))
 
     def test_un_id_de_otra_empresa_es_como_uno_que_no_existe(self):
         antes = foto()
