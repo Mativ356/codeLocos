@@ -59,6 +59,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "ventas.middleware.LimpiezaOriginales",
 ]
 
 ROOT_URLCONF = "justo.urls"
@@ -141,5 +142,6 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"consola": {"class": "logging.StreamHandler"}},
-    "loggers": {"justo": {"handlers": ["consola"], "level": "INFO"}},
+    # En las pruebas solo se muestran advertencias y errores.
+    "loggers": {"justo": {"handlers": ["consola"], "level": "WARNING" if PRUEBAS else "INFO"}},
 }

@@ -232,7 +232,7 @@ veredicto (RF-008 a RF-016, RF-048, RN-005, RN-006).
 **Independent Test**: subir `tienda_demo.csv`, confirmar la propuesta y recibir «aprobado» con 90
 días, 33 productos y 1 local.
 
-- [ ] T018 [P] [B] `ventas/lectura.py` (puro, D5):
+- [x] T018 [P] [B] `ventas/lectura.py` (puro, D5):
   - `leer(contenido: bytes, nombre: str)` devuelve una tabla de texto con su número de fila y el
     separador usado, o un error con `codigo`, `mensaje` y `que_hacer`:
     - `no_se_lee`;
@@ -244,9 +244,9 @@ días, 33 productos y 1 local.
   - `leer_fecha(valor)`: acepta `dd-mm-aaaa`, `dd/mm/aaaa`, `aaaa-mm-dd`, con o sin hora, y fechas
     de Excel. Si no la entiende, devuelve `None`.
   - `leer_cantidad(valor, separador)` sigue RF-011.
-- [ ] T019 [P] [B] `ventas/columnas.py` (puro, D6): `proponer(columnas)`, con las raíces de D6, una
+- [x] T019 [P] [B] `ventas/columnas.py` (puro, D6): `proponer(columnas)`, con las raíces de D6, una
   columna por dato y sin proponer `monto`, `total` ni `precio` como cantidad.
-- [ ] T020 [B] `ventas/revision.py` (puro, D7). `revisar(tabla, asignacion, locales_empresa, hoy,
+- [x] T020 [B] `ventas/revision.py` (puro, D7). `revisar(tabla, asignacion, locales_empresa, hoy,
   modo)` devuelve las ventas sumadas, las líneas con problemas, el resumen, los motivos, las
   observaciones y el veredicto:
   - **Modo `historia`**: aplica RF-012 a RF-015 y RN-006, en el orden de D7.
@@ -257,7 +257,7 @@ días, 33 productos y 1 local.
     entera.
   - **Mensajes**: cada motivo y cada problema traen su texto. El de «menos de 90 días» dice
     cuántas semanas faltan, redondeado hacia arriba como en la spec 003.
-- [ ] T021 [P] [B] Pruebas de `lectura` y `columnas` en `backend/ventas/tests/test_lectura.py`.
+- [x] T021 [P] [B] Pruebas de `lectura` y `columnas` en `backend/ventas/tests/test_lectura.py`.
   - **Las 8 variantes del mismo archivo**, generadas desde `tienda_demo.csv`, dan la misma tabla
     leída (SC-003):
     - CSV «,» UTF-8;
@@ -274,7 +274,7 @@ días, 33 productos y 1 local.
     el tamaño, sin crear 50 MB).
   - **Propuesta de columnas**: para los encabezados de la demo y para `fecha_venta`,
     `descripcion`, `unidades` y `sucursal`.
-- [ ] T022 [P] [B] Pruebas de `revision` en `backend/ventas/tests/test_revision.py`, con tablas
+- [x] T022 [P] [B] Pruebas de `revision` en `backend/ventas/tests/test_revision.py`, con tablas
   pequeñas armadas a mano:
   - **Cada problema de RF-013**, con su conteo, su ejemplo y su número de fila.
   - **Repetidas**: dos líneas iguales con una columna sin asignar distinta no cuentan como
@@ -288,7 +288,7 @@ días, 33 productos y 1 local.
     - los 3 casos de locales de RN-006;
     - sin problemas.
   - **Modo cierre**: con una línea de otra fecha, y sin ninguna línea del día.
-- [ ] T023 [B] Vistas de `ventas` para el archivo de historia (contracts/api.md, «Archivo de
+- [x] T023 [B] Vistas de `ventas` para el archivo de historia (contracts/api.md, «Archivo de
   historia»):
   - **`POST /api/ventas/archivos`**:
     - guarda el original con un nombre aleatorio, y solo la extensión del nombre (D8, RF-048);
@@ -306,17 +306,17 @@ días, 33 productos y 1 local.
   - **`GET .../problemas/{codigo}.csv`**: con la codificación de D15, `fila` más las columnas
     asignadas; da 404 si el archivo fue rechazado.
   - **`GET /api/ventas/plantilla.csv`**.
-- [ ] T024 [B] Borrado de originales abandonados (D8):
+- [x] T024 [B] Borrado de originales abandonados (D8):
   - la función `borrar_originales_vencidos(empresa=None)` borra los originales de más de 24
     horas;
   - borra los de todas las empresas;
   - un middleware en `ventas/middleware.py` la llama como máximo una vez por hora, guardando en
     memoria la hora de la última limpieza (SC-005);
   - el comando `python manage.py borrar_originales` la corre para todas las empresas.
-- [ ] T025 [B] Agregar al panel los pasos `confirmar_columnas` y `revisar_productos` (T015).
-- [ ] T026 [B] Etiquetas de la revisión: `resumen.*` y `problemas[].lineas` como `medido`, y las
+- [x] T025 [B] Agregar al panel los pasos `confirmar_columnas` y `revisar_productos` (T015).
+- [x] T026 [B] Etiquetas de la revisión: `resumen.*` y `problemas[].lineas` como `medido`, y las
   observaciones de días sin venta como `supuesto` (contrato, «Etiquetas»).
-- [ ] T027 [P] [B] Pruebas de las vistas en `backend/ventas/tests/test_archivos.py`:
+- [x] T027 [P] [B] Pruebas de las vistas en `backend/ventas/tests/test_archivos.py`:
   - **La demo de punta a punta**: subir `tienda_demo.csv`, ver la vista y revisar. El resultado es
     «aprobado», del 2024-03-28 al 2024-06-25, 90 días, 33 productos y 1 local; quedan 2.970
     ventas y el original ya no está en disco.
@@ -330,6 +330,27 @@ días, 33 productos y 1 local.
   - **Datos de personas**: el aviso viene en la respuesta de la subida.
 
 **Checkpoint**: las Historias A y B funcionan; la demo llega a «aprobado».
+
+- **Resultado (2026-12-07)**: 115 pruebas OK en 5 s. La demo: «aprobado», del 2024-03-28 al
+  2024-06-25, 90 días, 12 semanas, 33 productos, 1 local, 2.970 ventas; el original se borra.
+  Probado también con el servidor real y `curl` (cookies y CSRF de verdad): registro, empresa,
+  subida, revisión y panel en `revisar_productos`.
+- **Decisiones al implementar**:
+  - Con «;», el punto solo vale como separador de miles en grupos de 3 dígitos («1.500,5»);
+    «12.5» es «cantidad que no es un número» en vez de leerse como 125 (principio IV).
+  - Excel guarda 15 dígitos significativos: el CSV de la demo trae `1.3599999999999999` y el
+    `.xlsx` lo devuelve como `1.36`. En las dos variantes de Excel de SC-003 la cantidad se
+    compara con esa precisión; el resto, y los 6 CSV, son exactos.
+  - «Días sin venta» son los días del rango sin ninguna línea usada (los que se toman como 0,
+    `supuesto`).
+  - En el cierre, «líneas del día» cuenta todas las líneas con esa fecha, también las que tienen
+    otro problema; «otra fecha» se revisa antes que «fecha posterior a hoy».
+  - Nuevo `409 ya_revisado` (contrato) para revisar o ver un archivo que ya tiene veredicto.
+  - Las filas de la plantilla dicen «(ejemplo)» en el producto.
+  - Las pruebas usan una carpeta `media` temporal (`justo/pruebas.py`) y, si falta
+    `salida/ejemplo/`, fallan con el mensaje de cómo generarla.
+  - **Para T054**: `exportar.celda` escribe los `float` con 1 decimal; la historia descargada
+    necesita todos los decimales (RF-011), así que no puede usar `celda` para la cantidad.
 
 ---
 

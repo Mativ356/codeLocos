@@ -168,10 +168,13 @@ Revisa, da el veredicto y borra el original (RF-013 a RF-015 y RF-048).
   `siguiente` es `subir_ventas` y los problemas no traen `descarga` (RF-048).
 - **`409 {"error": "original_vencido"}`**: el original ya se borró (más de 24 horas); hay que
   subirlo de nuevo.
+- **`409 {"error": "ya_revisado"}`**: el archivo ya tiene veredicto (también en `/vista`); para
+  cambiar algo se sube de nuevo.
 
 ### `GET /api/ventas/archivos/{id}`
 
-La misma respuesta de la revisión, guardada.
+La misma respuesta de la revisión, guardada. Si todavía no se revisa: `{"id", "estado":
+"subido", "columnas", "columnas_propuestas", "original_disponible"}`.
 
 ### `GET /api/ventas/archivos/{id}/problemas/{codigo}.csv`
 
