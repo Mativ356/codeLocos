@@ -45,8 +45,9 @@ US4 = HU-4 (P2) y US5 = HU-5 (P3).
 
 **Purpose**: confirmar el punto de partida.
 
-- [ ] T001 Correr `python -m unittest` en la raíz y anotar en este archivo cuántas pruebas pasan
+- [x] T001 Correr `python -m unittest` en la raíz y anotar en este archivo cuántas pruebas pasan
   antes de empezar (se esperan 36)
+  - **Resultado (2026-12-07)**: 36 pruebas, todas OK, en 69 s.
 
 ---
 
@@ -55,7 +56,7 @@ US4 = HU-4 (P2) y US5 = HU-5 (P3).
 **Purpose**: armar las matrices del motor desde una tabla de ventas y demostrar que, con
 FreshRetailNet, el motor da lo mismo que el cliente A. Todas las historias dependen de esto.
 
-- [ ] T002 Crear `produccion/generico.py` con:
+- [x] T002 Crear `produccion/generico.py` con:
   - las constantes `DIAS_MINIMOS = 14` y `DIAS_MOTOR = 90` (research D4) y
     `TEXTO_POCA_HISTORIA = 'Menos de 90 días de ventas del negocio: se sugiere lo mismo que la semana pasada.'`
     (research D7);
@@ -64,7 +65,7 @@ FreshRetailNet, el motor da lo mismo que el cliente A. Todas las historias depen
     `pd.to_datetime`, si hay cantidades negativas o no numéricas, si hay filas repetidas
     para el mismo local, producto y día, o si el escenario no está en `nucleo.CLAVES_ESCENARIO`
     (contracts/modulo.md). No modifica la tabla.
-- [ ] T003 En `produccion/generico.py`, agregar la clase `Matrices` (dataclass) y
+- [x] T003 En `produccion/generico.py`, agregar la clase `Matrices` (dataclass) y
   `armar_matrices(tabla, manana=None)`, con los campos y reglas de data-model.md («Matrices») y
   research D1 a D3:
   - sin columna `local`, todo es un solo local `'local'`;
@@ -86,7 +87,7 @@ FreshRetailNet, el motor da lo mismo que el cliente A. Todas las historias depen
   - `descuento`, `feriado` y `promo` solo si vienen; los días sin dato quedan NaN; la columna de
     mañana sale de `manana` (NaN si no viene);
   - `avisos` y `supuestos` de la tabla (data-model.md).
-- [ ] T004 En `produccion/generico.py`, agregar la clase `Motor` (dataclass: `corrida`, `pron`,
+- [x] T004 En `produccion/generico.py`, agregar la clase `Motor` (dataclass: `corrida`, `pron`,
   `real_bt`, `valido_bt`, `INICIO_CAL`, `INICIO_EVA`) y `correr_motor(m: Matrices) -> Motor`, que
   repite `cliente_a.correr_motor` sobre **copias** de las matrices genéricas, en el orden de
   research D5. `corrida` es un `cliente_a.Corrida` con `D_TRAIN = D`:
@@ -101,7 +102,7 @@ FreshRetailNet, el motor da lo mismo que el cliente A. Todas las historias depen
   - backtest de 56 días con `pronosticar_todos(..., INICIO_CAL, D, ...)`; `clase_final` con
     `venta[:, :D]`; elección final, «por encargo» y `F_sel` (celdas 39 y 48);
   - mañana con `pronosticar_todos(demanda, venta, D, D + 1, ...)` y `combinar` (research D3).
-- [ ] T005 [P] Crear `preparar_ejemplo.py` en la raíz con `tabla_freshretailnet(datos, hasta)`:
+- [x] T005 [P] Crear `preparar_ejemplo.py` en la raíz con `tabla_freshretailnet(datos, hasta)`:
   carga las 40 tiendas con `cliente_a.cargar` y devuelve la tabla genérica hasta el día `hasta`
   (local = `store_id`, producto = `product_id` como enteros, categoria = `first_category_id`,
   cantidad = `sale_amount`, descuento **original, sin dejar en blanco**, feriado, promo), con
@@ -109,18 +110,22 @@ FreshRetailNet, el motor da lo mismo que el cliente A. Todas las historias depen
   anteriores a `D − 28` de la tabla generada (62 hasta el 25-06-2024, como `cliente_a`), y lo
   planificado para el día siguiente (descuento original, feriado, promo). Sin escribir archivos
   todavía.
-- [ ] T006 Crear `tests/test_generico.py` con la clase `TestIgualdad` (si faltan los datos, la
+- [x] T006 Crear `tests/test_generico.py` con la clase `TestIgualdad` (si faltan los datos, la
   prueba falla; no se salta). En `setUpClass`, correr `cliente_a.correr_motor` y
   `generico.correr_motor` con la tabla de T005 hasta el 2024-06-25 y su planificado del 26-06.
-- [ ] T007 En `TestIgualdad`, comparar en las 2.481 series: orden de las series, `clase_a`,
+- [x] T007 En `TestIgualdad`, comparar en las 2.481 series: orden de las series, `clase_a`,
   `clase_final`, `eleccion_final`, `encargo_final` y `F_sel` iguales (RN-002).
-- [ ] T008 En `TestIgualdad`, comparar el pronóstico de mañana del genérico con la primera
+- [x] T008 En `TestIgualdad`, comparar el pronóstico de mañana del genérico con la primera
   columna de `F_final` del cliente A, con `np.testing.assert_array_equal` (SC-001). **PUERTA.**
-- [ ] T009 [P] En `tests/test_generico.py`, clase `TestEntrada`: un `ValueError` de `validar` por
+- [x] T009 [P] En `tests/test_generico.py`, clase `TestEntrada`: un `ValueError` de `validar` por
   cada caso de contracts/modulo.md (incluidos valores vacíos, fecha que no se lee y escenario
   desconocido), usando filas reales de una tienda de FreshRetailNet.
 
 **Checkpoint**: T008 pasa. A partir de aquí las historias se pueden hacer en orden de prioridad.
+
+**Resultado (2026-12-07)**: T008 pasa a la primera: el pronóstico de mañana es idéntico bit a bit
+al primer día del cliente A en las 2.481 series, en los 5 modelos y en el combinado. 12 pruebas
+nuevas en 98 s.
 
 ---
 
