@@ -166,7 +166,7 @@ cantidad → una fila por producto para el 2024-06-26, con las columnas de la sp
     `ceros_asumidos` igual a las filas borradas. La prueba afirma antes sus premisas: ninguna serie
     queda sin filas, el primer y el último día siguen en la tabla y la categoría de la primera fila
     de cada serie no cambia (si no, falla con un mensaje claro; no se salta).
-- [ ] T013b [P] [US1] En `tests/test_generico.py`, clase `TestAvisos` (RF-015), con la tabla de
+- [x] T013b [P] [US1] En `tests/test_generico.py`, clase `TestAvisos` (RF-015), con la tabla de
   una tienda: cambiar la categoría de una fila que no sea la primera de su serie → aviso de
   categoría que cambia y la columna «Categoría» con la de la primera fila; en la tabla de las 40
   tiendas, usar el producto como categoría (451 distintas, más de 255) → aviso, la sugerencia se
@@ -223,7 +223,7 @@ en los cuatro tipos. Calibración del 01-05 al 28-05-2024 y evaluación del 29-0
 
 **Independent Test**: recortes reales de una tienda en los bordes de cada franja.
 
-- [ ] T019 [US3] En `sugerir`: con menos de 14 días, franja `no alcanza` y resultado sin filas;
+- [x] T019 [US3] En `sugerir`: con menos de 14 días, franja `no alcanza` y resultado sin filas;
   con 14 a 89, franja `metodo del dueno` y `filas_dueno(m, escenario)`; desde 90, franja `motor`.
   `filas_dueno` usa `tabla.armar_filas` por local, agregando `Local` como primera columna, como
   en T011 (research D7): cada serie como
@@ -235,17 +235,22 @@ en los cuatro tipos. Calibración del 01-05 al 28-05-2024 y evaluación del 29-0
   vacío, `problemas > 0` y `quiebre_ref`. No se leen del texto anterior: con `TEXTO_DUENO` el
   aviso de quiebre no cabe en 160 caracteres y `armar_filas` lo omite; con `TEXTO_POCA_HISTORIA`
   caben los tres. Sin diagnóstico ni series.
-- [ ] T020 [P] [US3] En `tests/test_generico.py`, clase `TestFranjas` con recortes reales de una
+- [x] T020 [P] [US3] En `tests/test_generico.py`, clase `TestFranjas` con recortes reales de una
   tienda (los últimos N días hasta el 2024-06-25): 13 días → `no alcanza`; 14 días → dueño;
   42 días → dueño para todos, con `TEXTO_POCA_HISTORIA` y 7 semanas faltantes; 89 días → dueño y
   1 semana faltante; 90 días → `motor` y 0 semanas faltantes.
-- [ ] T021 [P] [US3] En `TestFranjas`, producto que empieza tarde: en la tabla de una tienda hasta
+- [x] T021 [P] [US3] En `TestFranjas`, producto que empieza tarde: en la tabla de una tienda hasta
   el 2024-06-25, elegir el producto de mayor venta, borrar sus primeros 40 días y comprobar que
   sale «historia insuficiente» con `tabla.TEXTO_HISTORIA` mientras la franja sigue siendo
   `motor`. La prueba afirma antes que, en la corrida modificada, ese producto no quedó «por
   encargo».
 
 **Checkpoint**: un negocio nuevo recibe sugerencia sin inventar mejoras.
+
+**Resultado (2026-12-07)**: 9 pruebas nuevas OK (T020, T021 y T013b, que había quedado pendiente
+en la fase 3). Los bordes 13/14/42/89/90 días dan `no alcanza`, dueño (11, 7 y 1 semanas
+faltantes) y `motor`. El producto que más vende, sin sus primeros 40 días, sale «historia
+insuficiente» y no «por encargo».
 
 ---
 

@@ -276,5 +276,111 @@ class TestSinFuturo(unittest.TestCase):
         self.assertFalse(np.isnan(self.g1.corrida.F_final).any())
 
 
+def ultimos(t: pd.DataFrame, dias: int) -> pd.DataFrame:
+    """Los últimos `dias` días de la tabla, hasta hoy."""
+    return t[t['fecha'] > pd.Timestamp(HOY) - pd.Timedelta(days=dias)].reset_index(drop=True)
+
+
+class TestFranjas(unittest.TestCase):
+    """T020 y T021: franjas de historia en sus bordes, con recortes reales de una tienda."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tabla = tienda()
+        cls.r = {dias: sin_avisos(generico.sugerir, ultimos(cls.tabla, dias), 'panaderia')
+                 for dias in (13, 14, 42, 89, 90)}
+
+    def test_dias_de_cada_recorte(self):
+        for dias, r in self.r.items():
+            self.assertEqual(r.dias_historia, dias)
+            self.assertEqual(r.manana, date(2024, 6, 26))
+
+    def test_no_alcanza(self):
+        r = self.r[13]
+        self.assertEqual(r.franja, 'no alcanza')
+        self.assertEqual(r.filas, [])
+        self.assertIsNone(r.diagnostico)
+        self.assertTrue(any('al menos 14' in a for a in r.avisos))
+
+    def test_franja_del_dueno(self):
+        for dias, faltan in ((14, 11), (42, 7), (89, 1)):
+            r = self.r[dias]
+            self.assertEqual(r.franja, 'metodo del dueno', dias)
+            self.assertEqual(r.semanas_faltantes, faltan, dias)
+            self.assertIsNone(r.diagnostico)
+            self.assertEqual(r.conteo['método del dueño'], len(r.filas))
+            self.assertEqual(len(r.filas), ultimos(self.tabla, dias)['producto'].nunique())
+            for f in r.filas:
+                self.assertEqual(list(f), ['Local'] + tabla_spec002.COLUMNAS)
+                self.assertEqual(f['Origen de la sugerencia'], 'método del dueño')
+                self.assertTrue(f['Explicación'].startswith(generico.TEXTO_POCA_HISTORIA))
+                self.assertEqual(f['Cantidad sugerida (estimado)'], f['Lo que haría el dueño (medido)'])
+                self.assertIsNone(f['Por encargo'])
+
+    def test_lo_que_haria_el_dueno(self):
+        """La sugerida de la franja del dueño es la venta de hace una semana (2024-06-19)."""
+        t = ultimos(self.tabla, 42)
+        hace_una_semana = t[t['fecha'] == pd.Timestamp(2024, 6, 19)].set_index('producto')['cantidad']
+        for f in self.r[42].filas:
+            esperado = hace_una_semana.get(f['Producto'], 0.0)
+            primera = t.loc[(t['producto'] == f['Producto']) & (t['cantidad'] > 0), 'fecha'].min()
+            if pd.isna(primera) or primera > pd.Timestamp(2024, 6, 19):
+                self.assertIsNone(f['Lo que haría el dueño (medido)'])
+            else:
+                self.assertEqual(f['Lo que haría el dueño (medido)'], round(max(0.0, esperado), 1))
+
+    def test_motor(self):
+        r = self.r[90]
+        self.assertEqual(r.franja, 'motor')
+        self.assertEqual(r.semanas_faltantes, 0)
+        self.assertIsNotNone(r.diagnostico)
+
+    def test_producto_que_empieza_tarde(self):
+        """T021: se borran los primeros 40 días del producto que más vende."""
+        t = self.tabla
+        producto = t.groupby('producto')['cantidad'].sum().idxmax()
+        inicio = pd.Timestamp(HOY) - pd.Timedelta(days=89)
+        recortada = t[~((t['producto'] == producto) & (t['fecha'] < inicio + pd.Timedelta(days=40)))]
+        r = sin_avisos(generico.sugerir, recortada, 'panaderia')
+        self.assertEqual(r.franja, 'motor')
+        fila = next(f for f in r.filas if f['Producto'] == producto)
+        self.assertIsNone(fila['Por encargo'], 'premisa: el producto no quedó «por encargo»')
+        self.assertEqual(fila['Origen de la sugerencia'], 'historia insuficiente')
+        self.assertTrue(fila['Explicación'].startswith(tabla_spec002.TEXTO_HISTORIA))
+
+
+class TestAvisos(unittest.TestCase):
+    """T013b (RF-015): las limitaciones de la tabla quedan en `avisos`."""
+
+    def test_categoria_que_cambia(self):
+        t = ultimos(tienda(), 42)
+        producto = t['producto'].iat[0]
+        filas_producto = t.index[t['producto'] == producto]
+        original = t.loc[filas_producto[0], 'categoria']
+        t.loc[filas_producto[-1], 'categoria'] = original + 1000        # no es la primera fila de su serie
+        r = sin_avisos(generico.sugerir, t, 'panaderia')
+        self.assertTrue(any('la categoría cambia' in a for a in r.avisos))
+        fila = next(f for f in r.filas if f['Producto'] == producto)
+        self.assertEqual(fila['Categoría'], original)
+
+    def test_mas_de_255_categorias(self):
+        tabla, manana = empresa()
+        t = tabla[['fecha', 'local', 'producto', 'cantidad']].assign(categoria=tabla['producto'])
+        self.assertGreater(t['categoria'].nunique(), generico.MAX_CATEGORIAS)
+        m = generico.armar_matrices(t)
+        self.assertIsNone(m.categoria_modelo)
+        self.assertTrue(any('pronostica sin la categoría' in a for a in m.avisos))
+        g = sin_avisos(generico.correr_motor, m)                      # el motor corre igual, sin categoría
+        self.assertFalse(np.isnan(g.corrida.F_final).any())
+
+    def test_dias_sin_dato_de_stock(self):
+        t = tienda(('fecha', 'local', 'producto', 'categoria', 'cantidad', 'dia_completo', 'fraccion_con_stock'))
+        t['dia_completo'] = t['dia_completo'].astype(object)
+        t.loc[[3, 50, 400], 'dia_completo'] = None
+        m = generico.armar_matrices(t)
+        self.assertTrue(m.con_stock)
+        self.assertTrue(any('3 filas sin dato de stock' in a for a in m.avisos))
+
+
 if __name__ == '__main__':
     unittest.main()
