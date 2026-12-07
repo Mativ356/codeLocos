@@ -12,10 +12,14 @@ son `multipart/form-data`, y las descargas CSV). Las fechas van como `AAAA-MM-DD
 - **Dato de otra empresa o inexistente**: `404 {"error": "no_existe"}`, igual en los dos casos
   (RF-047).
 - **Errores de validación**: `400 {"error": "datos_invalidos", "campos": {"campo": ["mensaje"]}}`.
+- **Sin empresa**: toda ruta que necesita la empresa, incluida `GET /api/empresa`, da `409
+  {"error": "sin_empresa"}` mientras la cuenta no la defina.
 - **Paso que todavía no corresponde** (por ejemplo, aprobar sin producción): `409 {"error":
   "<codigo>", "mensaje": "<texto para la persona>"}`.
-- **Etiquetas**: cada cifra publicada va con su etiqueta (RN-011), en un objeto `{"valor": x,
-  "etiqueta": "medido"}` o en un campo `etiquetas` de la respuesta, como se indica en cada ruta.
+- **Etiquetas**: toda cifra publicada lleva su etiqueta (RN-011, principio VI). Cada respuesta
+  con cifras trae un campo `etiquetas` que da la etiqueta de cada campo numérico, con la ruta del
+  campo como clave (por ejemplo, `"resumen.dias": "medido"`). La tabla «Etiquetas» al final de
+  este contrato dice cuáles son. Una cifra que no está en esa tabla no se publica.
 - **Textos**: los mensajes para la persona vienen listos en español; el frontend no los arma.
 
 Las pantallas de Figma (`Pronóstico Justo/src/App.tsx`) están entre paréntesis.
@@ -73,14 +77,16 @@ Las listas cerradas que muestra el frontend:
               "texto": "valor típico de tu rubro", "etiqueta": "supuesto"},
    "vende_en_unidades": null, "editable": true}
   ```
-- `404` si la cuenta todavía no tiene empresa.
+- `409 {"error": "sin_empresa"}` si la cuenta todavía no la tiene.
 
 ### `PUT /api/empresa`
 
-Crea o reemplaza la empresa con sus locales (RF-004).
+Crea o actualiza la empresa con sus locales (RF-004, RF-005).
 
-- **Cuerpo**: el mismo de `GET /api/empresa`, sin `id`, `costos`, `vende_en_unidades` ni
-  `editable`.
+- **Cuerpo**: el mismo de `GET /api/empresa`, sin `costos`, `vende_en_unidades` ni `editable`.
+  Un local con `id` se actualiza; uno sin `id` se crea; uno que no viene se borra.
+- **Locales cambiados con un archivo aprobado**: el archivo se descarta con sus ventas, la
+  respuesta lo dice (`"archivo_descartado": true`) y el panel vuelve a `subir_ventas` (RF-005).
 - **Respuestas**:
   - `200`: la empresa guardada;
   - `409 {"error": "empresa_bloqueada"}`: ya hay productos confirmados (RF-005).
@@ -123,8 +129,8 @@ ilustrativas (RF-007).
 
 - **`201`**:
   ```json
-  {"id": 7, "nombre": "ventas.csv", "columnas": ["fecha_venta", "descripcion", "unidades", "sucursal"],
-   "propuesta": {"fecha": "fecha_venta", "producto": "descripcion", "cantidad": "unidades",
+  {"id": 7, "columnas": ["fecha_venta", "descripcion", "unidades", "sucursal"],
+   "columnas_propuestas": {"fecha": "fecha_venta", "producto": "descripcion", "cantidad": "unidades",
                  "local": "sucursal", "categoria": null},
    "aviso_datos_personales": "El producto, el local y la categoría no deben traer nombres ni datos de clientes."}
   ```
@@ -160,7 +166,8 @@ Revisa, da el veredicto y borra el original (RF-013 a RF-015 y RF-048).
 
 - **`veredicto`**: `aprobado`, `aprobado_con_observaciones` o `rechazado`. Con `rechazado`,
   `siguiente` es `subir_ventas` y los problemas no traen `descarga` (RF-048).
-- **`409`**: si el original ya se borró (más de 24 horas); hay que subirlo de nuevo.
+- **`409 {"error": "original_vencido"}`**: el original ya se borró (más de 24 horas); hay que
+  subirlo de nuevo.
 
 ### `GET /api/ventas/archivos/{id}`
 
@@ -179,7 +186,7 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
 ```json
 {"productos": [{"id": 3, "nombre": "280", "categoria": "12",
                 "venta_media": {"valor": 4.2, "etiqueta": "medido"},
-                "duracion": "un_dia", "propuesta": true, "se_vende": true, "nuevo": false}],
+                "duracion": "un_dia", "duracion_propuesta": true, "se_vende": true, "nuevo": false}],
  "conteo": {"todos": 33, "varios_dias": 0, "no_se_venden": 0, "propuestas": 33},
  "confirmados": false}
 ```
@@ -192,14 +199,18 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
 {"ids": [3, 4]} | {"categoria": "12"}, "duracion": "varios_dias", "se_vende": false
 ```
 
-- Cambia varios a la vez (RF-018).
+- Cambia varios a la vez (RF-018), solo productos con la duración en propuesta.
 - Devuelve lo mismo que `GET`.
+- `409 {"error": "producto_confirmado", "productos": [...]}` si alguno ya está confirmado; no
+  cambia nada.
 
 ### `POST /api/productos/confirmar`
 
 - Confirma todas las propuestas.
 - La primera vez lanza la corrida (RF-020).
 - `202 {"corrida": {...}}`, o `200` si no hacía falta aprender.
+- `409 {"error": "sin_productos_motor"}`: ningún producto entraría al motor (todos de varios días
+  o que ya no se venden); no se confirma nada (RF-018).
 
 ---
 
@@ -231,14 +242,17 @@ sin avance (RF-020).
 - **Con 90 días o más** (RF-022):
   ```json
   {"franja": "motor", "dias_historia": 90, "semanas_faltantes": 0,
-   "diagnostico": {"mejora": 0.201, "wape_agente": 0.31, "wape_dueno": 0.39,
-                   "calibracion": ["2024-04-30", "2024-05-27"], "evaluacion": ["2024-05-28", "2024-06-24"],
-                   "por_tipo": [{"tipo": "parejo", "series": 20, "modelo": "...", "wape_agente": 0.2, "wape_dueno": 0.3}],
+   "diagnostico": {"mejora": 0.201, "wape_agente": 0.491, "wape_dueno": 0.614,
+                   "calibracion": ["2024-05-01", "2024-05-28"], "evaluacion": ["2024-05-29", "2024-06-25"],
+                   "por_tipo": [{"tipo": "pareja", "series": 20, "modelo": "...", "wape_agente": 0.2, "wape_dueno": 0.3}],
                    "etiqueta": "medido"},
    "conteo": {"motor": 32, "método del dueño": 0, "historia insuficiente": 0, "sin sugerencia": 1},
    "costos": {"escenario": "...", "texto": "valor típico de tu rubro", "etiqueta": "supuesto"},
    "supuestos": ["..."], "avisos": ["..."]}
   ```
+
+  Las cifras de la tienda de la demo (mejora, WAPE y fechas) están medidas; las de `por_tipo` son
+  ilustrativas.
 - **Con 14 a 89 días**: `"franja": "metodo del dueno"`, `"diagnostico": null` y
   `"semanas_faltantes"` con su valor.
 
@@ -262,16 +276,18 @@ La última producción de la empresa.
               "aprobada": null, "motivo": null, "aprobada_por": null, "aprobada_en": null,
               "necesita_numero": false, "cambiada": false,
               "lineas_descartadas": 0, "dias_descartados": 0,
-              "filtro": "todos"}]}],
- "filtros": {"todos": 33, "revisar": 0, "por_encargo": 1, "varios_dias": 0},
+              "pestana": null}]}],
+ "pestanas": {"todos": 33, "revisar": 0, "por_encargo": 1, "varios_dias": 0},
  "supuestos": ["..."], "etiquetas": {"sugerida": "estimado", "dueno": "medido", "costos": "supuesto"}}
 ```
 
-- **`filtro`** de cada fila (para las pestañas de Figma):
+- **`pestana`** de cada fila (RF-025):
   - `revisar`: tiene «Problema de datos» o líneas descartadas;
   - `por_encargo`;
   - `varios_dias`;
-  - `todos`: las demás.
+  - `null`: ninguna de las anteriores; solo aparece en «Todos».
+
+  `pestanas.todos` cuenta todas las filas.
 - **Filas `varios_dias`**: traen `"columnas": null`, `"texto": "Dura varios días; por ahora Justo
   solo sugiere productos de un día."` y `"vendido_semana_pasada": {"valor", "etiqueta":
   "medido"}` (RF-026).
@@ -342,8 +358,8 @@ El día que se cierra lo decide el servidor (RF-032): `GET /api/panel` lo da en 
    "lineas_del_dia": 33, "otras_fechas": {"lineas": 0, "fechas": []},
    "problemas": [...], "productos_nuevos": ["901"]}
   ```
-- **`faltan_columnas: true`**: hay que mandar `asignacion` con `POST
-  /api/cierre/archivo/{id}/asignacion` (RF-033).
+- **`faltan_columnas: true`**: hay que mandar `{"asignacion": {...}}` a `POST
+  /api/cierre/archivo/{id}/asignacion`, que responde lo mismo que este `201` (RF-033).
 - **`409 {"error": "sin_lineas_del_dia", "fechas": ["2024-06-27"]}`**: RF-034.
 - **`409 {"error": "nada_que_cerrar"}`**.
 
@@ -354,14 +370,15 @@ Lo que deduce la app, sin guardar (RF-035 a RF-037).
 - **Cuerpo**:
   ```json
   {"archivo": 9, "no_abrio": false, "produjo_lo_aprobado": true,
-   "producido": {"<producto_id>": 5}, "vendido": {"<producto_id>": 4}}
+   "correcciones": [{"local": 1, "producto": 3, "producido": 5, "vendido": 4}]}
   ```
-  - `producido` y `vendido` traen solo lo que la persona escribió o corrigió.
-  - Los productos de varios días van en `producido` y son opcionales.
+  - `correcciones` trae, por local y producto, solo lo que la persona escribió o corrigió; cada
+    una puede traer `producido`, `vendido` o los dos.
+  - Lo producido de los productos de varios días va en `correcciones` y es opcional.
 - **`200`**:
   ```json
   {"fecha": "2024-06-26",
-   "productos": [{"producto": {"id": 3, "nombre": "280"}, "local": "768", "tipo": "un_dia",
+   "productos": [{"producto": {"id": 3, "nombre": "280"}, "local": {"id": 1, "nombre": "768"}, "tipo": "un_dia",
                   "sugerida": 4.3, "aprobada": 5.0, "producido": 5.0, "vendido": 4.1,
                   "vendido_origen": "archivo", "sobro": 0.9, "estado": "sobro", "acerto": "sugerencia"}],
    "etiquetas": {"vendido": "medido", "producido": "medido", "sobro": "medido", "se_agoto": "estimado",
@@ -409,3 +426,33 @@ La historia de ventas de la empresa en el formato de D15: `fecha;local;producto;
 ### `GET /api/ventas/archivos`
 
 Los archivos subidos con su fecha, tipo, veredicto y resumen.
+
+---
+
+## Etiquetas
+
+Las etiquetas de cada cifra, por ruta (RN-011). Las fechas y los textos no llevan etiqueta.
+
+| Ruta | Campos | Etiqueta |
+|---|---|---|
+| `GET /api/panel` | `requisitos.dias_minimos`, `requisitos.dias_motor` | supuesto |
+| `POST .../revision`, `GET /api/ventas/archivos/{id}` | `resumen.*` (días, semanas, productos, locales, días sin venta, líneas), `problemas[].lineas` | medido |
+| | días sin venta tomados como venta 0 (`observaciones`) | supuesto |
+| `GET /api/productos` | `venta_media`, `conteo.*` | medido |
+| `GET /api/diagnostico` | `dias_historia`, `semanas_faltantes`, `diagnostico.*` (mejora, WAPE, `por_tipo`), `conteo.*` | medido |
+| | `costos` | supuesto |
+| `GET /api/produccion` | `columnas["Cantidad sugerida (estimado)"]` | estimado (origen motor) o medido (los demás, spec 002 RN-008) |
+| | `columnas["Lo que haría el dueño (medido)"]`, `vendido_semana_pasada`, `lineas_descartadas`, `dias_descartados`, `pestanas.*` | medido |
+| | `propuesta` | la de la sugerida de esa fila; el redondeo, supuesto |
+| | `aprobada` | medido (lo decide la persona) |
+| `GET /api/productos/{id}/serie` | `venta` | medido |
+| | `agente`, `dueno` | estimado |
+| `POST /api/cierre/archivo` | `lineas_del_dia`, `otras_fechas.lineas`, `problemas[].lineas` | medido |
+| `POST /api/cierre/deducir`, `GET /api/resultados` | `vendido` | medido; con origen `sin_lineas`, supuesto |
+| | `producido`, `sobro`, `aprobada`, `resumen.*` | medido |
+| | `sugerida` | como en la producción |
+| | `estado = se_agoto` | estimado |
+| | `acerto` | medido si no se agotó; estimado si se agotó |
+| | el 10 % de «quedó bien» | supuesto |
+
+`etiquetas` de cada respuesta repite esta tabla con los campos que esa respuesta trae.

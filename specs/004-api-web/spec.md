@@ -148,8 +148,10 @@ diagnóstico trae la misma mejora que `docs/mejora-por-tienda.md` para esa tiend
 2. **Given** 60 días, **When** se pide el diagnóstico, **Then** no hay cifras de mejora y dice
    que faltan 5 semanas.
 3. **Given** un tipo de demanda en que ningún modelo le gana al dueño por al menos 2 %, **When**
-   se pide el diagnóstico, **Then** el detalle de ese tipo lo dice y sus productos salen con
-   origen «método del dueño», como lo muestra el conteo por origen (spec 003, RO-026).
+   se pide el diagnóstico, **Then** el detalle por tipo lo dice (spec 003, RO-026). Aparte, el
+   conteo por origen dice cuántas filas de la producción salen con «método del dueño»; los dos no
+   tienen por qué coincidir, porque el diagnóstico mide la elección de las semanas de calibración
+   y la producción usa la elección final.
 
 ---
 
@@ -314,8 +316,9 @@ no queda ningún dato de su empresa.
   (panadería y pastelería, frutas y verduras, comida preparada, carnicería o flores), si produce,
   compra o ambas, y uno o más locales, cada uno con nombre, días de atención y horas de apertura
   y cierre.
-- **RF-005**: La empresa DEBE poder editarse mientras no tenga productos confirmados. Después,
-  editarla es de la ruta 20.
+- **RF-005**: La empresa DEBE poder editarse mientras no tenga productos confirmados. Si cambian
+  los locales cuando ya hay un archivo aprobado, ese archivo se descarta con sus ventas y hay que
+  subirlo de nuevo. Después de confirmar los productos, editarla es de la ruta 20.
 
 **Panel**
 
@@ -340,7 +343,8 @@ no queda ningún dato de su empresa.
   de 4 dígitos, y las fechas de Excel como fechas. Si la fecha trae hora, se toma solo el día.
 - **RF-011**: En un CSV separado por «;», la cantidad usa coma decimal y el punto es separador de
   miles («1.500,5» = 1500,5). En un CSV separado por «,», usa punto decimal y no lleva separador
-  de miles. En Excel, la cantidad se toma como el número de la celda.
+  de miles. En Excel, la cantidad se toma como el número de la celda. La cantidad se guarda con
+  todos sus decimales, sin redondear.
 - **RF-012**: La app DEBE sumar las líneas del mismo día, local y producto, e informar cuántas
   sumó. Antes, las líneas idénticas en todas las columnas del archivo original, también las que no
   se asignaron, cuentan como repetidas: se usa la primera copia.
@@ -370,7 +374,9 @@ no queda ningún dato de su empresa.
 - **RF-018**: Cada producto DEBE tener una duración, «1 día» o «varios días», que parte en «1 día»
   marcada **propuesta**. La persona DEBE poder cambiar la duración de varios productos a la vez
   (por selección o por categoría), marcar productos como «ya no se vende» y confirmar la lista.
-  Al confirmar, todas las propuestas quedan confirmadas.
+  Al confirmar, todas las propuestas quedan confirmadas. Un producto confirmado ya no se puede
+  cambiar en esta spec (HU-66, ruta 21). Si ningún producto entraría al motor, no se puede
+  confirmar y se dice por qué.
 - **RF-019**: Solo los productos de un día, confirmados y que se siguen vendiendo DEBEN entrar al
   motor, con todo el rango de fechas de la historia (RN-015). Un producto confirmado después (por
   ejemplo, uno nuevo del cierre) entra la próxima vez que la app aprenda.
@@ -399,11 +405,14 @@ no queda ningún dato de su empresa.
 
 - **RF-024**: La producción DEBE ser para el día siguiente a la última fecha de la historia de
   la empresa (RN-001), con una fila por local y producto activo, en el orden de la spec 002
-  (RN-010) dentro de cada local.
+  (RN-010) dentro de cada local. Como los productos son texto, «por producto» es orden
+  alfabético del texto («116» va antes que «44»).
 - **RF-025**: Cada fila de un producto de un día DEBE traer las columnas de la spec 002 (sin
   cambiarlas), el local, la cantidad propuesta para aprobar (RN-003) y cuántas líneas de ese
   producto se descartaron en la revisión y en cuántos días distintos (contando las que tienen
-  fecha legible).
+  fecha legible). Cada fila DEBE decir a qué pestaña de la pantalla de producción pertenece:
+  «Revisar» (con problema de datos o con líneas descartadas), «Por encargo» o «Varios días».
+  Filtrar y buscar lo hace el frontend.
 - **RF-026**: Cada producto de varios días DEBE aparecer con «dura varios días», sin cantidad, con
   lo vendido el mismo día de la semana anterior (`medido`) y sin aprobación.
 - **RF-027**: Para cada producto que pasó por el motor completo (90 días o más), la app DEBE
@@ -454,8 +463,9 @@ no queda ningún dato de su empresa.
   para que el día cerrado quede en la historia aunque no haya tenido ventas. Si no, la fecha
   sugerida no avanzaría (RN-001). Después la app DEBE volver a aprender (RF-020) y sugerir el día
   siguiente.
-- **RF-040**: Mientras el día siguiente no esté aprobado, cerrar otra vez el mismo día DEBE
-  reemplazar el cierre anterior y recalcular el día siguiente.
+- **RF-040**: Mientras ningún producto del día siguiente esté aprobado y no haya una corrida en
+  curso, cerrar otra vez el mismo día DEBE reemplazar el cierre anterior y recalcular el día
+  siguiente.
 - **RF-041**: Un producto del archivo del día que no estaba en la lista DEBE guardarse y avisarse,
   y quedar en Productos con su duración **propuesta** hasta que la persona la confirme. No entra
   al motor antes.
@@ -481,7 +491,9 @@ no queda ningún dato de su empresa.
 - **RF-048**: El archivo original DEBE borrarse cuando la revisión da su veredicto, cuando se
   reemplaza o 24 horas después de subirse si se abandona antes. Se guardan solo las columnas
   confirmadas; las líneas con problemas, con su número de fila. De un archivo rechazado se guarda
-  solo el resumen (conteos, motivos y un ejemplo por problema), sin descarga de líneas.
+  solo el resumen (conteos, motivos y un ejemplo por problema), sin descarga de líneas. No se
+  guardan el nombre del archivo ni los encabezados de las columnas que no se asignaron, porque
+  pueden traer datos de personas.
 
 ### Reglas de negocio
 
@@ -491,8 +503,8 @@ no queda ningún dato de su empresa.
   estar incompleto. Es el único uso de los horarios en esta spec.
 - **RN-002 Ciclo diario**: primero se cierra *d*, después se aprueba *d* + 1. Así la sugerencia
   usa todo lo que se sabía la noche anterior (principio II).
-- **RN-003 Cantidad propuesta para aprobar**: si todas las ventas del archivo aprobado son
-  números enteros, la empresa vende en unidades: la propuesta es la cantidad sugerida, tal como
+- **RN-003 Cantidad propuesta para aprobar**: si todas las ventas del archivo aprobado, ya
+  sumadas por día, son números enteros, la empresa vende en unidades: la propuesta es la cantidad sugerida, tal como
   se muestra con 1 decimal, redondeada hacia arriba si en su escenario cuesta más que falte, y
   hacia abajo si cuesta más que sobre (`supuesto`). Si no, es la sugerida con 1 decimal. Se decide al aprobar el archivo y no cambia.
   La cantidad sugerida de la spec 002 se muestra igual, con 1 decimal (RN-007 de la spec 002).
@@ -553,6 +565,11 @@ no queda ningún dato de su empresa.
   | Umbral de 10 % de «quedó bien» | supuesto |
   | Quién acertó | medido si no se agotó; estimado si se agotó |
   | Venta 0 de un día cerrado como «el local no abrió» | supuesto |
+  | Conteos: líneas, problemas, filas por pestaña, productos por estado, líneas y días descartados | medido |
+  | Umbrales de la app: 14 y 90 días, 2 %, 10 % | supuesto (son reglas elegidas, no datos) |
+
+  Cada respuesta de la API dice la etiqueta de cada cifra que trae
+  ([contracts/api.md](contracts/api.md), «Etiquetas»).
 
 - **RN-012 Datos personales** (principio VIII, constitución 4.0.0): la cuenta guarda solo nombre,
   correo y contraseña con hash. Los datos de ventas solo guardan las columnas confirmadas. El
@@ -609,7 +626,7 @@ no queda ningún dato de su empresa.
 | HU-11 Ver si la app me sirve | Completa | El modelo elegido por grupo se informa por tipo de demanda |
 | HU-12 Ver cuánta venta perdí | No | Necesita la hora del agotado |
 | HU-13 Empezar con costos típicos | Completa | Cambiar los costos es la ruta 11 |
-| HU-14 Ver cuánto producir | En parte | «Poca historia» no va primero: el orden es el de la spec 002 (RN-010). Filtros y búsqueda los hace el frontend |
+| HU-14 Ver cuánto producir | En parte | «Poca historia» no va primero: el orden es el de la spec 002 (RN-010). La API dice la pestaña de cada fila; filtrar y buscar lo hace el frontend |
 | HU-15 Entender un producto | En parte | Los días agotados (sin columnas de stock no se saben) |
 | HU-16 Productos por encargo | Completa | |
 | HU-17 Productos con datos raros | En parte | «Problema de datos» de la spec 002 solo detecta descuentos, que no se suben aquí; lo que se ve son las líneas descartadas y en cuántos días |
@@ -663,8 +680,10 @@ Las demás rutas (3, 9 a 19 y 20 salvo HU-63 a HU-65) quedan fuera completas.
   Latin-1, BOM y Excel) generados desde los datos de la demo dan la misma historia que el CSV de
   la demo.
 - **SC-004**: Ninguna cuenta puede leer ni cambiar un dato de otra empresa, en ninguna ruta.
-- **SC-005**: Después de borrar una cuenta no queda ningún dato de su empresa, y ningún archivo
-  original queda guardado más de 24 horas.
+- **SC-005**: Después de borrar una cuenta no queda ningún dato de su empresa. Mientras el
+  servidor recibe peticiones, ningún archivo original queda guardado más de 25 horas: la limpieza
+  corre como máximo una vez por hora. Con el servidor detenido, el comando de limpieza borra los
+  vencidos al correrlo.
 - **SC-006**: Con la tienda de la demo, la app termina de aprender en menos de 60 segundos desde
   que se confirman los productos.
 - **SC-007**: Las 76 pruebas de antes siguen pasando.

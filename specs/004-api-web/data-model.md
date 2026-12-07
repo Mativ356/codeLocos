@@ -1,6 +1,8 @@
 # Data Model: API web
 
-Modelos de Django por app. Todos los modelos de una empresa se borran en cascada con ella, y la
+Modelos de Django por app. Las cantidades son números de punto flotante (`FloatField`), como en
+el motor: se guardan con todos sus decimales, sin redondear (RF-011, principio IV). Se redondean
+solo al comparar y al mostrar (RN-008, D12). Todos los modelos de una empresa se borran en cascada con ella, y la
 empresa con su cuenta (RF-046). Las fechas sin hora son `date`; las marcas de tiempo son con zona
 (`USE_TZ`), mostradas en hora de Chile.
 
@@ -51,10 +53,10 @@ comida preparada; `frutas` para frutas y verduras, carnicería y flores.
 |---|---|---|
 | empresa | FK | |
 | tipo | elección | `historia` o `cierre` |
-| nombre | texto | el nombre con que se subió |
+| extension | texto | `.csv` o `.xlsx`; el nombre del archivo no se guarda (RF-048) |
 | subido | marca de tiempo | |
 | original | archivo o vacío | en `media/originales/`, nombre aleatorio; vacío cuando se borra (RF-048) |
-| columnas | lista de texto | los encabezados del archivo |
+| columnas | lista de texto | los encabezados del archivo, solo mientras está el original; al dar el veredicto quedan solo los asignados (RF-048) |
 | asignacion | JSON | `{fecha, producto, cantidad, local, categoria}` → nombre de columna o vacío |
 | estado | elección | `subido` → `revisado`; `reemplazado` si llega otro antes de confirmar productos |
 | veredicto | elección o vacío | `aprobado`, `aprobado_con_observaciones`, `rechazado` |
@@ -95,7 +97,7 @@ productos, el anterior pasa a `reemplazado` y se borran sus ventas y líneas (RF
 |---|---|---|
 | empresa, local, producto | FK | |
 | fecha | fecha | |
-| cantidad | decimal (12, 3) | ≥ 0; ya sumada por día (RF-012) |
+| cantidad | número | ≥ 0; ya sumada por día (RF-012) |
 | origen | elección | `archivo`, `cierre`, `cero_cierre` (sin líneas el día que se cerró: `supuesto`), `no_abrio` |
 | corregida | booleano | la persona cambió lo vendido al cerrar (RF-037) |
 
@@ -109,13 +111,15 @@ productos, el anterior pasa a `reemplazado` y se borran sus ventas y líneas (RF
 |---|---|---|
 | empresa | FK | |
 | estado | elección | `en_cola`, `aprendiendo`, `listo`, `fallo`; una sola activa por empresa (D10) |
+| proceso | texto | identificador del proceso del servidor que la lanzó; si no es el actual, la corrida quedó a medias (D10) |
 | motivo | elección | `productos_confirmados`, `cierre`, `reintento` |
 | creada, iniciada, terminada | marcas de tiempo | |
 | error | texto o vacío | mensaje para la persona; el detalle técnico va al log |
 | resultado | JSON o vacío | del `Resultado` de la spec 003: franja, días de historia, semanas faltantes, fecha sugerida, escenario, supuestos, avisos, conteo, diagnóstico y series |
 
 **Transiciones**: `en_cola` → `aprendiendo` → `listo` o `fallo`; `fallo` → (reintento) una corrida
-nueva en `en_cola`. Una activa con más de 10 minutos pasa a `fallo` al consultarla.
+nueva en `en_cola`. Una activa de otro proceso del servidor, o con más de 10 minutos, pasa a
+`fallo` al consultarla o al lanzar otra (D10).
 
 ### Produccion
 
@@ -125,10 +129,12 @@ nueva en `en_cola`. Una activa con más de 10 minutos pasa a `fallo` al consulta
 | fecha | fecha | la sugerida por la corrida (RN-001); única por empresa |
 | corrida | FK Corrida | la última que la calculó |
 | estado | elección | `pendiente`, `aprobada`, `cerrada` |
-| aviso_dia_incompleto | booleano | RN-001 |
+
+El aviso de día incompleto (RN-001) no se guarda: depende del reloj y se calcula al leer.
 
 **Transiciones**:
-- `pendiente` → `aprobada` cuando todas sus filas con aprobación están aprobadas (RF-030);
+- `pendiente` → `aprobada` cuando todas sus filas con aprobación están aprobadas, sea con
+  «aprobar todo» o al aprobar la última fila (RF-030);
 - `aprobada` → `pendiente` al reabrir (RF-030);
 - `aprobada` → `cerrada` al guardar el cierre (RF-039).
 
@@ -144,13 +150,13 @@ aprobada (RF-040, D14).
 | tipo | elección | `un_dia` o `varios_dias` (RF-026) |
 | columnas | JSON | las 9 columnas de la spec 002 tal como las da el motor; vacío en `varios_dias` |
 | orden | entero | el de la spec 002 dentro del local (RF-024) |
-| sugerida | decimal o vacío | «Cantidad sugerida (estimado)» |
-| propuesta | decimal o vacío | RN-003; vacío si no hay sugerida |
-| aprobada | decimal o vacío | |
+| sugerida | número o vacío | «Cantidad sugerida (estimado)» |
+| propuesta | número o vacío | RN-003; vacío si no hay sugerida |
+| aprobada | número o vacío | |
 | motivo | elección o vacío | `pedido_grande`, `evento`, `clima`, `otro`; obligatorio si `aprobada ≠ propuesta` y hay propuesta (RF-028) |
 | aprobada_por | FK Usuario o vacío | |
 | aprobada_en | marca de tiempo o vacía | |
-| vendido_semana_pasada | decimal o vacío | para `varios_dias` (RF-026) |
+| vendido_semana_pasada | número o vacío | para `varios_dias` (RF-026) |
 | lineas_descartadas, dias_descartados | enteros | RF-025 |
 
 ### Cierre
@@ -173,13 +179,13 @@ nuevo.
 |---|---|---|
 | cierre | FK | |
 | local, producto | FK | |
-| sugerida | decimal o vacío | la propuesta para aprobar (RF-043) |
-| aprobada | decimal o vacío | vacío en `varios_dias` |
-| producido | decimal o vacío | vacío si es de varios días y no se escribió (RF-035) |
-| vendido | decimal | |
+| sugerida | número o vacío | la propuesta para aprobar (RF-043) |
+| aprobada | número o vacío | vacío en `varios_dias` |
+| producido | número o vacío | vacío si es de varios días y no se escribió (RF-035) |
+| vendido | número | |
 | vendido_origen | elección | `archivo`, `sin_lineas` (supuesto), `corregido` |
 | producido_corregido | booleano | |
-| sobro | decimal o vacío | |
+| sobro | número o vacío | |
 | estado | elección | `revisar_datos`, `no_se_produjo`, `se_agoto`, `quedo_bien`, `sobro`, `no_abrio` (RN-009) |
 | acerto | elección o vacío | `sugerencia`, `cambio`, `las_dos_igual`, `no_se_sabe` (RN-010) |
 

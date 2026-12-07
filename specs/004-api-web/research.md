@@ -93,7 +93,9 @@ Cada decisión dice qué se eligió, por qué y qué más se consideró. Las RF 
 - **Decisión**: el archivo subido se guarda en `backend/media/originales/` con un nombre aleatorio
   y se borra al dar el veredicto, al reemplazarlo o, si se abandona, en la siguiente subida o
   consulta del panel de esa empresa después de 24 horas, y con un comando
-  `python manage.py borrar_originales` para correr a mano o programado (RF-048).
+  `python manage.py borrar_originales` para correr a mano o programado (RF-048). La limpieza es
+  de todas las empresas y corre como máximo una vez por hora, desde un middleware que guarda en
+  memoria la hora de la última limpieza (SC-005).
   - Aprobado: se guardan las ventas sumadas (`Venta`) y las líneas con problemas con su fila y
     solo las columnas confirmadas (`LineaProblema`).
   - Rechazado: solo el resumen y un ejemplo por problema, en JSON en el `ArchivoVentas`.
@@ -110,7 +112,9 @@ Cada decisión dice qué se eligió, por qué y qué más se consideró. Las RF 
   última fecha de la historia, se agrega una fila en 0 a uno de ellos en esa fecha. El motor toma
   la primera venta de un producto como su primer día con venta mayor que 0, así que esas filas no
   cambian la historia de nadie. Las combinaciones en 0 que informa el resultado se corrigen
-  restando esas filas agregadas.
+  restando esas filas agregadas, en el número y en el texto del supuesto, que se vuelve a armar.
+- **Orden**: con los productos como texto, el orden «por producto» de la spec 002 es alfabético
+  («860», «116», …, «44»); la producción guarda el orden que da el motor.
 - **Por qué**: así el motor recibe la tabla de la spec 003 sin cambios, y la prueba de igualdad
   (SC-002) compara con `generico.sugerir` sobre esa misma tabla.
 - **Productos como texto**: la app lee los códigos de producto, local y categoría como texto
@@ -126,8 +130,16 @@ Cada decisión dice qué se eligió, por qué y qué más se consideró. Las RF 
     aprendiendo))`) impide dos corridas activas: el segundo intento choca y recibe la corrida en
     curso (RF-021).
   - La corrida se lanza con `transaction.on_commit` en un `threading.Thread` de tipo daemon.
-  - **A medias**: una corrida activa con más de 10 minutos se marca «falló» cuando alguien la
-    consulta (el motor tarda menos de 1 minuto con la demo, SC-006).
+  - **A medias**: cada proceso del servidor genera un identificador al arrancar y lo guarda en
+    las corridas que lanza. Una corrida activa con otro identificador quedó de un proceso que ya
+    no existe (por ejemplo, el servidor se reinició) y se marca «falló». También se marca así una
+    activa con más de 10 minutos (el motor tarda menos de 1 minuto con la demo, SC-006). Las dos
+    revisiones se hacen al consultar la corrida y al lanzar otra, así que un cierre después de
+    reiniciar no queda esperando.
+  - **Pruebas y `on_commit`**: dentro de un `TestCase` las funciones de `on_commit` no se
+    ejecutan solas. Las pruebas usan `captureOnCommitCallbacks(execute=True)`, y la que mide el
+    hilo real (SC-006) usa `TransactionTestCase`, porque otro hilo no ve los datos de una
+    transacción sin confirmar.
   - **Pruebas**: con `JUSTO_MOTOR_EN_HILO = False` el motor corre en el mismo hilo, sin esperas.
   - **Cuenta borrada a mitad de corrida**: al guardar, la corrida ya no existe; el hilo lo detecta
     y no guarda nada (RF-046).
@@ -146,7 +158,7 @@ Cada decisión dice qué se eligió, por qué y qué más se consideró. Las RF 
 ## D12. Cantidad propuesta (RN-003) y comparaciones (RN-008)
 
 - **Decisión**: `Empresa.vende_en_unidades` se fija al aprobar el archivo: es verdadero si todas
-  las cantidades sumadas son enteras. Con la razón crítica del escenario (`nucleo.razon_critica`):
+  las ventas guardadas (ya sumadas por día, RN-003) son enteras. Con la razón crítica del escenario (`nucleo.razon_critica`):
   mayor que 0,5 → hacia arriba (`ceil`) del valor con 1 decimal; menor que 0,5 → hacia abajo
   (`floor`); igual → al más cercano con la mitad hacia arriba. Panadería da 0,6 (arriba) y frutas
   0,3 (abajo). Las comparaciones del cierre redondean con `Decimal` y `ROUND_HALF_UP`, no con
@@ -171,8 +183,15 @@ Cada decisión dice qué se eligió, por qué y qué más se consideró. Las RF 
 
 ## D15. Planilla CSV de la producción
 
-- **Decisión**: el mismo formato que `produccion/exportar.py` (UTF-8 con BOM, «;» y coma decimal).
-  Columnas: Local, Producto, Categoría, Cantidad aprobada, Cantidad sugerida (estimado), Motivo
+- **Decisión**: la codificación de `produccion/exportar.py` (UTF-8 con BOM, «;» y coma decimal,
+  que `celda` aplica solo a `float`; por eso las cantidades se guardan como número de punto
+  flotante). La usan las tres descargas, cada una con sus columnas:
+  - **planilla**: las columnas de abajo;
+  - **líneas con problemas**: `fila` más las columnas asignadas, como venían;
+  - **historia**: `fecha;local;producto;categoria;cantidad;origen`.
+
+  Columnas de la planilla:
+  Local, Producto, Categoría, Cantidad aprobada, Cantidad sugerida (estimado), Motivo
   del cambio, Aprobada por y Aprobada a las. Solo las filas aprobadas (RF-031).
 - **Por qué**: ya está probado que se abre bien en una planilla configurada para Chile.
 

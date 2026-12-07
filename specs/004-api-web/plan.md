@@ -75,10 +75,12 @@ respuestas, en menos de 2 s con la demo.
    (D5).
 6. **Columnas**: propuesta por nombre (D6).
 7. **Revisión**: módulo puro; el mismo para la historia y el cierre (D7).
-8. **Originales**: se borran al revisar, al reemplazar o a las 24 horas (D8).
+8. **Originales**: se borran al revisar, al reemplazar o a las 24 horas; un middleware limpia los
+   de todas las empresas como máximo una vez por hora, y un comando cubre el servidor apagado (D8).
 9. **Historia**: en `Venta`; al motor se le pasa el rango completo de fechas (D9). Leer los
    códigos como texto no cambia el resultado (comprobado).
-10. **Motor**: en un hilo, con una corrida activa por empresa garantizada por la base (D10).
+10. **Motor**: en un hilo, con una corrida activa por empresa garantizada por la base; una corrida
+    de otro proceso del servidor o de más de 10 minutos pasa a `fallo` (D10).
 11. **Base de datos**: SQLite con WAL (D11).
 12. **Unidades**: redondeo por la razón crítica del escenario; la mitad hacia arriba (D12).
 13. **Reglas del cierre**: en un módulo puro (D13).
@@ -113,6 +115,7 @@ backend/                      # sin __init__.py (no lo recorre `python -m unitte
 ├── .env.example              # DJANGO_SECRET_KEY, DJANGO_DEBUG
 ├── justo/
 │   ├── settings.py           # lee backend/.env; SQLite con WAL; America/Santiago; DRF
+│   ├── api.py                # errores del contrato, empresa de la sesión, buscar por empresa, etiquetas
 │   └── urls.py               # /api/...
 ├── cuentas/                  # Usuario, registro, sesión, borrar cuenta
 ├── empresas/                 # Empresa, Local, panel, opciones
@@ -120,6 +123,7 @@ backend/                      # sin __init__.py (no lo recorre `python -m unitte
 │   ├── lectura.py            # puro: leer CSV y Excel, fechas y cantidades de Chile (D5)
 │   ├── columnas.py           # puro: propuesta por nombre (D6)
 │   ├── revision.py           # puro: problemas, resumen y veredicto (D7)
+│   ├── middleware.py         # limpieza de originales vencidos, como máximo una vez por hora (D8)
 │   ├── management/commands/borrar_originales.py
 │   └── models.py, views.py, serializers.py, urls.py, tests/
 └── jornadas/

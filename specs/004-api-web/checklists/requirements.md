@@ -61,3 +61,24 @@ corrigieron todos:
 - **Bajos**: etiquetas de la cantidad aprobada y de «quién acertó» (RN-011); redondeo desde el
   valor con 1 decimal y la mitad hacia arriba (RN-003, RN-008); series sin motor (RF-027); la fila
   «sin sugerencia» de la demo en SC-001; desempate de «los 3 que más sobraron» (RF-043).
+
+## Análisis de consistencia (2026-12-07)
+
+`/speckit-analyze` sobre spec, plan y tareas encontró 1 crítico, 5 altos, 12 medios y 15 bajos.
+Se corrigieron todos en los documentos antes de implementar:
+
+- **Crítico**: el contrato devolvía cifras sin etiqueta; ahora cada respuesta trae `etiquetas` y
+  el contrato cierra con la tabla «Etiquetas» por ruta (RN-011, T026, T057).
+- **Altos**: las cantidades se guardan como número de punto flotante, sin redondear (RF-011);
+  RF-040 dice lo mismo que RF-032 sobre volver a cerrar; la aceptación 3 de la Historia D separa
+  el detalle por tipo del conteo por origen; las correcciones del cierre van por local y producto;
+  la limpieza de originales corre como máximo una vez por hora para todas las empresas (SC-005,
+  D8).
+- **Medios y bajos**: corridas a medias detectadas por el proceso del servidor (D10); filas en 0
+  en los extremos del rango con su supuesto corregido (D9); `409 sin_empresa`,
+  `producto_confirmado`, `sin_productos_motor`, `fila_aprobada` y `original_vencido`; no se guarda
+  el nombre del archivo ni los encabezados sin asignar (RF-048); pestañas de la producción
+  (RF-025); el aviso de día incompleto se calcula al leer; orden de la Fase 5 para que
+  `reglas.propuesta` exista antes de `armar_filas`; pruebas con dos locales, reasignación de
+  columnas, `dia_raro`, `historia.csv` y la igualdad también contra `tienda_demo.csv` leído
+  directo.

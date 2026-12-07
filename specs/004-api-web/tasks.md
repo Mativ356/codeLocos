@@ -1,0 +1,648 @@
+---
+
+description: "Tareas de la API web"
+---
+
+# Tasks: API web
+
+**Input**: `specs/004-api-web/` (plan.md, spec.md, research.md, data-model.md, contracts/api.md,
+quickstart.md)
+
+**Prerequisites**:
+- La spec 003 implementada.
+- `salida/ejemplo/tienda_demo.csv` y `salida/ejemplo/dia_2024-06-26.csv`, que se generan con
+  `python preparar_ejemplo.py`.
+
+**Tests**: sí, porque la spec los pide:
+- el recorrido de la demo (SC-001);
+- la igualdad con el motor (SC-002);
+- los archivos chilenos (SC-003);
+- la privacidad (SC-004, SC-005);
+- el tiempo de aprender (SC-006);
+- que las 76 de antes sigan pasando (SC-007).
+
+Las pruebas usan datos reales; los archivos con formato chileno se generan en la prueba (D16).
+
+**Organization**: una fase por historia de la spec, en orden de prioridad:
+
+| Historia | Prioridad | Qué cubre |
+|---|---|---|
+| A | P1 | Cuenta y empresa |
+| B | P1 | Subir ventas y revisarlas |
+| C | P1 | Productos y aprender |
+| D | P1 | ¿Me sirve? |
+| E | P1 | Producción y aprobación |
+| F | P1 | Cerrar el día |
+| G | P2 | Cómo resultó |
+| H | P2 | Mis datos |
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: la tarea va en otro archivo y no depende de una tarea pendiente de su fase, así que se
+  puede hacer en paralelo.
+- **[Story]**: A a H.
+
+## Reglas para quien implemente (valen para todas las tareas)
+
+- **No se modifica**: `produccion/` y `notebook/` no cambian. El motor se importa; nunca se copia
+  ni se reescribe.
+- **Dependencias**: solo se agregan las dos de D2, con versión fija.
+- **Módulos puros**: `ventas/lectura.py`, `ventas/columnas.py`, `ventas/revision.py` y
+  `jornadas/reglas.py` no importan Django.
+- **Fechas**: nunca se usa `pd.to_datetime` sin un formato explícito (D5).
+- **Privacidad**:
+  - cada vista obtiene la empresa desde `request.user` y filtra todo por ella;
+  - ningún `id` de la URL se busca sin ese filtro (RF-047).
+- **Mensajes y etiquetas**:
+  - cada mensaje para la persona va en español, listo para mostrar;
+  - cada cifra lleva su etiqueta (RN-011).
+- **Redondeo**: se redondea con `Decimal` y `ROUND_HALF_UP`, nunca con `round` (D12).
+- **Pruebas con el motor**: dentro de un `TestCase`, `on_commit` no corre solo; se usa
+  `captureOnCommitCallbacks(execute=True)`. La prueba con el hilo real usa `TransactionTestCase`
+  (D10).
+- **Cantidades**: se guardan como número de punto flotante, sin redondear (RF-011). Al escribirlas
+  en un CSV se convierten a `float` para que `exportar.celda` les ponga coma decimal.
+- **Si una prueba de igualdad falla** (T036 o T043), se detiene todo hasta encontrar la diferencia. No se
+  ajustan tolerancias.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: el esqueleto del backend, sin romper lo que existe.
+
+- [ ] T001 Correr `python -m unittest` en la raíz y anotar aquí cuántas pruebas pasan (se esperan
+  76).
+- [ ] T002 Agregar `django==6.1.4` y `djangorestframework==3.18.3` a `requirements.txt` e
+  instalarlas en `.venv` (D2).
+- [ ] T003 Agregar a `.gitignore`: `backend/db.sqlite3`, `backend/db.sqlite3-*` y `backend/media/`
+  (`.env` ya está, en cualquier carpeta) (RN-013).
+- [ ] T004 Crear `backend/manage.py` y el proyecto `backend/justo/`:
+  - `manage.py`:
+    - agrega la raíz del repositorio a `sys.path`, para importar `produccion`;
+    - `backend/` no lleva `__init__.py`.
+  - `settings.py`:
+    - lee `backend/.env` con un lector de unas líneas (`CLAVE=valor`, sin dependencias):
+      `DJANGO_SECRET_KEY` es obligatoria; si falta, se detiene con un mensaje claro;
+      `DJANGO_DEBUG` toma `1` o `0`;
+    - `TIME_ZONE = "America/Santiago"`, `USE_TZ = True`, `LANGUAGE_CODE = "es-cl"`;
+    - SQLite en `backend/db.sqlite3` con `OPTIONS = {"init_command": "PRAGMA
+      journal_mode=WAL;", "transaction_mode": "IMMEDIATE"}` (D11);
+    - `MEDIA_ROOT = backend/media`;
+    - `AUTH_USER_MODEL = "cuentas.Usuario"`;
+    - los 3 validadores de contraseña de RF-002;
+    - DRF: `SessionAuthentication` y `IsAuthenticated` por defecto, solo JSON;
+    - `JUSTO_MOTOR_EN_HILO = True`.
+  - `urls.py`: incluye las rutas de cada app bajo `/api/`.
+  - `backend/.env.example`: claves sin valores reales.
+- [ ] T005 Crear las apps vacías `cuentas`, `empresas`, `ventas` y `jornadas` en `backend/`, cada
+  una con `tests/__init__.py`, y registrarlas. Comprobar:
+  - `python manage.py check` no da errores;
+  - `python -m unittest` en la raíz sigue en 76.
+
+---
+
+## Phase 2: Foundational — modelos, convenciones de la API y la empresa de la sesión
+
+**Purpose**: lo que todas las historias necesitan. El usuario propio va antes de la primera
+migración (D4).
+
+- [ ] T006 `cuentas/models.py`:
+  - `Usuario(AbstractBaseUser, PermissionsMixin)` con `correo` único (en minúsculas y sin espacios
+    al borde), `nombre` y `creado`;
+  - su `UsuarioManager` con `create_user` y `create_superuser`;
+  - `USERNAME_FIELD = "correo"` (data-model).
+- [ ] T007 `empresas/models.py`:
+  - `Empresa` con rubro, modo y `vende_en_unidades`, y la propiedad `escenario` según RN-004;
+  - `Local` con `dias` (JSON), `abre` y `cierra`;
+  - las validaciones de data-model.
+- [ ] T008 [P] `ventas/models.py`: `ArchivoVentas`, `LineaProblema`, `Producto` y `Venta`, con sus
+  campos y restricciones (data-model): `Venta` única por local, producto y fecha; `Producto` único
+  por empresa y nombre.
+- [ ] T009 [P] `jornadas/models.py` (las FK a `ventas` y `empresas` van como texto, por ejemplo
+  `"ventas.Producto"`, para no depender del orden):
+  - `Corrida`, con la `UniqueConstraint` condicional de una corrida activa por empresa y el campo
+    `proceso` (D10);
+  - `Produccion` (única por empresa y fecha), `FilaProduccion`, `Cierre` y `FilaCierre`;
+  - todos con borrado en cascada desde la empresa.
+- [ ] T010 Crear las migraciones iniciales (`makemigrations`) y comprobar que `migrate` corre en
+  una base vacía.
+- [ ] T011 `justo/api.py` (convenciones del contrato), usado por todas las vistas:
+  - la vista `GET /api/csrf`;
+  - un manejador de excepciones de DRF que da `{"error", "mensaje"}` o `{"error":
+    "datos_invalidos", "campos"}`, y `403 {"error": "sin_sesion"}`;
+  - `empresa_de(request)`, que da la empresa de la sesión o un `409 {"error": "sin_empresa"}`;
+  - `buscar(modelo, empresa, id)`, que da `404 {"error": "no_existe"}` si el objeto no es de esa
+    empresa (RF-047);
+  - `cifra(valor, etiqueta)`.
+- [ ] T012 [P] Pruebas de `justo/api.py` en `backend/cuentas/tests/test_api.py`, llamando a
+  las funciones directamente (todavía no hay rutas privadas):
+  - `buscar` con un objeto de otra empresa da el mismo 404 que con un `id` que no existe;
+  - `empresa_de` sin empresa da `409 sin_empresa`;
+  - el manejador de excepciones da la forma del contrato.
+
+**Checkpoint**: `migrate` corre; `python manage.py test` pasa; las 76 de la raíz siguen.
+
+---
+
+## Phase 3: Historia A — Crear mi cuenta y mi empresa (P1) 🎯 inicio de la demo
+
+**Goal**: registrarse, entrar, salir y definir la empresa con sus locales (RF-001 a RF-007).
+
+**Independent Test**: registrarse, crear la empresa, cerrar sesión, volver a entrar y llegar al
+panel.
+
+- [ ] T013 [A] `cuentas/views.py`, `cuentas/serializers.py` y `cuentas/urls.py`:
+  - **Registro** (RF-001, RF-002): normaliza el correo, valida la contraseña con los validadores
+    de Django e inicia la sesión. Si el correo existe, da `409 correo_existe`.
+  - **Sesión**:
+    - `POST /api/cuenta/sesion` responde con `siguiente` (RF-003);
+    - `DELETE /api/cuenta/sesion`.
+  - **`GET /api/cuenta`**.
+- [ ] T014 [A] `empresas/views.py`, `serializers.py` y `urls.py`:
+  - **`GET /api/opciones`**: las listas de rubros, modos y motivos.
+  - **`GET /api/empresa` y `PUT /api/empresa`**, que crea o actualiza la empresa con sus locales
+    (RF-004). Los locales con `id` se actualizan, los sin `id` se crean y los que no vienen se
+    borran. Si cambian los locales y hay un archivo aprobado, ese archivo se descarta con sus
+    ventas, sus líneas y sus productos, y la respuesta trae `archivo_descartado` (RF-005).
+    - al menos un local;
+    - nombres de local únicos sin distinguir mayúsculas;
+    - al menos un día de atención;
+    - `abre` < `cierra`;
+    - `409 empresa_bloqueada` si hay productos confirmados (RF-005);
+    - sin empresa, `GET` da `409 sin_empresa`;
+    - devuelve `costos` con el escenario del rubro, «valor típico de tu rubro» y `supuesto`
+      (RF-023).
+- [ ] T015 [A] `empresas/panel.py`:
+  - `GET /api/panel` con `paso`, `disponible` y `requisitos` (RF-006, RF-007), según el estado
+    de la empresa, sus archivos, su corrida y su última producción;
+  - el aviso de día incompleto de RN-001 (si la última fecha es hoy en hora de Chile y todavía no
+    llega la hora de cierre de algún local), calculado al leer, sin guardarlo;
+  - la etiqueta `supuesto` de `dias_minimos` y `dias_motor`.
+
+  En esta fase solo existe el paso `subir_ventas`; los demás se agregan en sus historias.
+- [ ] T016 [P] [A] Pruebas en `backend/cuentas/tests/test_cuenta.py`:
+  - registro, con el correo en mayúsculas y con espacios;
+  - correo repetido;
+  - contraseñas que no cumplen (corta, solo números, común);
+  - iniciar y cerrar sesión, y `siguiente` en los dos casos;
+  - después de cerrar sesión, nada privado responde.
+- [ ] T017 [P] [A] Pruebas en `backend/empresas/tests/test_empresa.py`:
+  - crear y editar la empresa;
+  - locales repetidos;
+  - horas al revés;
+  - `escenario` de cada uno de los 5 rubros (RN-004);
+  - `409 empresa_bloqueada` con productos confirmados, y descartar el archivo aprobado al cambiar
+    los locales;
+  - el panel de una empresa recién creada (`subir_ventas`);
+  - el aviso de día incompleto, con un reloj fijo.
+
+**Checkpoint**: la Historia A funciona sola.
+
+---
+
+## Phase 4: Historia B — Subir mis ventas y saber si sirven (P1)
+
+**Goal**: leer el archivo tal como sale de la caja, proponer columnas, revisarlo y dar el
+veredicto (RF-008 a RF-016, RF-048, RN-005, RN-006).
+
+**Independent Test**: subir `tienda_demo.csv`, confirmar la propuesta y recibir «aprobado» con 90
+días, 33 productos y 1 local.
+
+- [ ] T018 [P] [B] `ventas/lectura.py` (puro, D5):
+  - `leer(contenido: bytes, nombre: str)` devuelve una tabla de texto con su número de fila y el
+    separador usado, o un error con `codigo`, `mensaje` y `que_hacer`:
+    - `no_se_lee`;
+    - `formato_xls`;
+    - `muy_grande` (más de 50 MB).
+  - CSV: UTF-8 con o sin BOM, y si falla, Latin-1. El separador es el que más aparece entre «;» y
+    «,» en la primera línea.
+  - `.xlsx`: la primera hoja, con `openpyxl`.
+  - `leer_fecha(valor)`: acepta `dd-mm-aaaa`, `dd/mm/aaaa`, `aaaa-mm-dd`, con o sin hora, y fechas
+    de Excel. Si no la entiende, devuelve `None`.
+  - `leer_cantidad(valor, separador)` sigue RF-011.
+- [ ] T019 [P] [B] `ventas/columnas.py` (puro, D6): `proponer(columnas)`, con las raíces de D6, una
+  columna por dato y sin proponer `monto`, `total` ni `precio` como cantidad.
+- [ ] T020 [B] `ventas/revision.py` (puro, D7). `revisar(tabla, asignacion, locales_empresa, hoy,
+  modo)` devuelve las ventas sumadas, las líneas con problemas, el resumen, los motivos, las
+  observaciones y el veredicto:
+  - **Modo `historia`**: aplica RF-012 a RF-015 y RN-006, en el orden de D7.
+  - **Modo `cierre`**: recibe además la fecha del día; usa solo sus líneas, informa las demás como
+    `otra_fecha` y no aplica los umbrales de días (RF-034).
+  - **Días**: se cuentan de la primera a la última fecha usada (RF-014).
+  - **Ventas agrupadas**: «más de la mitad sin venta» se calcula sobre los días de la empresa
+    entera.
+  - **Mensajes**: cada motivo y cada problema traen su texto. El de «menos de 90 días» dice
+    cuántas semanas faltan, redondeado hacia arriba como en la spec 003.
+- [ ] T021 [P] [B] Pruebas de `lectura` y `columnas` en `backend/ventas/tests/test_lectura.py`.
+  - **Las 8 variantes del mismo archivo**, generadas desde `tienda_demo.csv`, dan la misma tabla
+    leída (SC-003):
+    - CSV «,» UTF-8;
+    - «;» con coma decimal en Latin-1;
+    - con BOM;
+    - fechas `dd-mm-aaaa`;
+    - fechas `dd/mm/aaaa`;
+    - fechas con hora;
+    - `.xlsx` con fechas de Excel;
+    - `.xlsx` con fechas como texto.
+  - **Fechas**: «03-04-2024» es 3 de abril; «25-06-24» y «31-02-2024» no se leen.
+  - **Cantidades**: «1.500,5» es 1500,5 con «;».
+  - **Archivos que no se leen**: un `.xls`, un archivo dañado y uno de más de 50 MB (simulado con
+    el tamaño, sin crear 50 MB).
+  - **Propuesta de columnas**: para los encabezados de la demo y para `fecha_venta`,
+    `descripcion`, `unidades` y `sucursal`.
+- [ ] T022 [P] [B] Pruebas de `revision` en `backend/ventas/tests/test_revision.py`, con tablas
+  pequeñas armadas a mano:
+  - **Cada problema de RF-013**, con su conteo, su ejemplo y su número de fila.
+  - **Repetidas**: dos líneas iguales con una columna sin asignar distinta no cuentan como
+    repetidas.
+  - **Suma de boletas**.
+  - **Los veredictos**:
+    - 10 días;
+    - 60 días (faltan 5 semanas);
+    - agrupado por mes;
+    - sin columna de cantidad;
+    - los 3 casos de locales de RN-006;
+    - sin problemas.
+  - **Modo cierre**: con una línea de otra fecha, y sin ninguna línea del día.
+- [ ] T023 [B] Vistas de `ventas` para el archivo de historia (contracts/api.md, «Archivo de
+  historia»):
+  - **`POST /api/ventas/archivos`**:
+    - guarda el original con un nombre aleatorio, y solo la extensión del nombre (D8, RF-048);
+    - marca `reemplazado` el anterior sin confirmar y borra sus ventas, sus líneas y su original
+      (RF-016);
+    - da `409 productos_confirmados` si ya no se puede reemplazar.
+  - **`POST /api/ventas/archivos/{id}/vista`**: las 10 primeras filas leídas con esa asignación.
+  - **`POST /api/ventas/archivos/{id}/revision`** (`409 original_vencido` si el original ya no
+    está):
+    - aprobado: guarda `Venta`, `LineaProblema` y `Producto`, con `primera_fecha` y la categoría
+      de la primera línea, y fija `empresa.vende_en_unidades` (D12);
+    - rechazado: guarda solo el resumen (RF-048);
+    - borra el original en los dos casos y deja en `columnas` solo los encabezados asignados.
+  - **`GET /api/ventas/archivos/{id}`** y **`GET /api/ventas/archivos`**.
+  - **`GET .../problemas/{codigo}.csv`**: con la codificación de D15, `fila` más las columnas
+    asignadas; da 404 si el archivo fue rechazado.
+  - **`GET /api/ventas/plantilla.csv`**.
+- [ ] T024 [B] Borrado de originales abandonados (D8):
+  - la función `borrar_originales_vencidos(empresa=None)` borra los originales de más de 24
+    horas;
+  - borra los de todas las empresas;
+  - un middleware en `ventas/middleware.py` la llama como máximo una vez por hora, guardando en
+    memoria la hora de la última limpieza (SC-005);
+  - el comando `python manage.py borrar_originales` la corre para todas las empresas.
+- [ ] T025 [B] Agregar al panel los pasos `confirmar_columnas` y `revisar_productos` (T015).
+- [ ] T026 [B] Etiquetas de la revisión: `resumen.*` y `problemas[].lineas` como `medido`, y las
+  observaciones de días sin venta como `supuesto` (contrato, «Etiquetas»).
+- [ ] T027 [P] [B] Pruebas de las vistas en `backend/ventas/tests/test_archivos.py`:
+  - **La demo de punta a punta**: subir `tienda_demo.csv`, ver la vista y revisar. El resultado es
+    «aprobado», del 2024-03-28 al 2024-06-25, 90 días, 33 productos y 1 local; quedan 2.970
+    ventas y el original ya no está en disco.
+  - **Rechazado**: no deja ventas ni descarga de líneas.
+  - **Reemplazo**: subir otro archivo reemplaza al anterior.
+  - **Original vencido**: uno de más de 24 horas se borra, con el reloj simulado.
+  - **Problemas**: la descarga trae el número de fila y solo las columnas asignadas.
+  - **Datos guardados**: no queda el nombre del archivo ni los encabezados no asignados.
+  - **Plantilla**: `plantilla.csv` trae las 5 columnas.
+  - **Limpieza**: el middleware no limpia dos veces en la misma hora.
+  - **Datos de personas**: el aviso viene en la respuesta de la subida.
+
+**Checkpoint**: las Historias A y B funcionan; la demo llega a «aprobado».
+
+---
+
+## Phase 5: Historia C — Confirmar mis productos y que la app aprenda (P1)
+
+**Goal**: lista de productos, duraciones, confirmar y correr el motor en segundo plano (RF-017 a
+RF-021).
+
+**Independent Test**: confirmar los productos de la demo y ver la corrida llegar a «listo».
+
+- [ ] T028 [C] `jornadas/motor.py`, armar la tabla:
+  - `tabla_para_motor(empresa)` arma el `DataFrame` (`fecha`, `local`, `producto`, `categoria` y
+    `cantidad`) con los productos que entran (RF-019).
+  - Asegura el rango completo con filas en 0 en los extremos (RN-015, D9) y devuelve cuántas
+    agregó.
+  - Productos, locales y categorías van como texto.
+- [ ] T029 [P] [C] `jornadas/reglas.py` (puro, D12, D13):
+  - **`propuesta(sugerida, unidades, razon_critica)`**: aplica RN-003 desde el valor con 1
+    decimal, con `ceil`, `floor` o la mitad hacia arriba;
+  - **`redondear(x, unidades)`**: RN-008.
+- [ ] T030 [P] [C] Pruebas de `reglas.propuesta` en `backend/jornadas/tests/test_reglas.py`:
+  - 12,3 con panadería da 13 y con frutas da 12;
+  - 12,04 se muestra 12,0 y da 12 con los dos escenarios;
+  - sin unidades, queda con 1 decimal;
+  - una fila sin sugerida no tiene propuesta.
+- [ ] T031 [C] `jornadas/motor.py`, lanzar y correr:
+  - **`lanzar(empresa, motivo)`**:
+    - antes, marca `fallo` las activas de otro proceso o con más de 10 minutos (D10);
+    - crea la `Corrida` en `en_cola` con el `proceso` actual y, si choca con la restricción,
+      devuelve la activa (RF-021);
+    - con `transaction.on_commit`, inicia un `threading.Thread(daemon=True)`, o corre en el mismo
+      hilo si `JUSTO_MOTOR_EN_HILO` es falso (D10).
+  - **`correr(corrida_id)`**:
+    - pasa a `aprendiendo`;
+    - llama a `generico.sugerir(tabla, empresa.escenario)`;
+    - guarda el resultado en JSON (fechas como texto, sin tipos de numpy), con las combinaciones
+      en 0 corregidas en el número y en el texto del supuesto (D9);
+    - crea o reemplaza la `Produccion` de `resultado.manana` y sus filas con `armar_filas` (T032,
+      D14), si ninguna fila está aprobada;
+    - pasa a `listo`.
+  - **Si falla**: pasa a `fallo`, con un mensaje para la persona, y el detalle va al log.
+  - **Si la empresa ya no existe** al guardar, no guarda nada (RF-046).
+- [ ] T032 [C] `armar_filas(produccion, resultado)`, en `jornadas/motor.py`:
+  - **Filas de un día**:
+    - copian las 9 columnas del motor;
+    - guardan el `orden`;
+    - tienen la `propuesta` de RN-003, con `reglas.propuesta` (T029);
+    - cuentan `lineas_descartadas` y `dias_descartados` del producto (RF-025).
+  - **Filas de varios días** (RF-026): `vendido_semana_pasada` es la venta del mismo local y
+    producto en la fecha − 7.
+- [ ] T033 [C] Vistas de productos:
+  - **`GET /api/productos`**:
+    - venta media `medido` (RF-017);
+    - la marca `nuevo` para los que llegaron en un cierre.
+  - **`PATCH /api/productos`**: varios a la vez, por `ids` o por `categoria` (RF-018); solo
+    productos en propuesta, si no `409 producto_confirmado` sin cambiar nada.
+  - **`POST /api/productos/confirmar`**: confirma las propuestas y, si la empresa no tiene
+    producción, lanza la corrida (RF-020); `409 sin_productos_motor` si ninguno entraría al
+    motor.
+  - **Panel**: agregar el paso `aprendiendo`.
+- [ ] T034 [C] Vistas de la corrida:
+  - **`GET /api/corrida`**:
+    - devuelve la descripción de los pasos (RF-020);
+    - marca `fallo` una corrida activa de otro proceso o de más de 10 minutos.
+  - **`POST /api/corrida/reintentar`** (RF-021).
+  - **Panel**: agregar los pasos `fallo` y `aprobar`.
+- [ ] T035 [P] [C] Pruebas en `backend/jornadas/tests/test_motor.py`:
+  - **Rango completo**: con un producto de varios días que es el único que vende el último día, la
+    fecha sugerida no cambia (RN-015).
+  - **Una sola corrida activa**: dos `lanzar` seguidos dejan una sola.
+  - **Corrida vencida**: una de más de 10 minutos, y una de otro proceso, pasan a `fallo`, también
+    al lanzar otra.
+  - **Reintentar** después de un fallo simulado.
+  - **Cuenta borrada a mitad de corrida**: no se guarda nada.
+  - **Productos que no entran**: los de varios días y los que ya no se venden quedan fuera de la
+    tabla; si no entra ninguno, confirmar da 409.
+  - **Productos** (`test_productos.py`):
+    - la venta media con `primera_fecha` (RF-017);
+    - `PATCH` por `ids` y por `categoria`;
+    - `409 producto_confirmado`.
+- [ ] T036 [C] Prueba de igualdad (SC-002) en `backend/jornadas/tests/test_igualdad.py`, con
+  `tienda_demo.csv` subida y confirmada. La producción guardada es igual, fila por fila, a
+  `generico.sugerir(tabla_para_motor(empresa), "panaderia").filas`:
+  - las 9 columnas;
+  - el orden;
+  - el local.
+
+  Además, compara con `generico.sugerir` sobre `tienda_demo.csv` leído directo como texto, para
+  que un error de `tabla_para_motor` no pase en los dos lados. **Si falla, se detiene todo.**
+
+**Checkpoint**: la demo llega a una corrida `listo` con su producción, igual al motor.
+
+---
+
+## Phase 6: Historia D — Saber si la app me sirve (P1)
+
+**Goal**: el diagnóstico o las semanas que faltan (RF-022, RF-023).
+
+**Independent Test**: la mejora de la demo es 0,201, igual que la tienda 768 en
+`docs/mejora-por-tienda.md`.
+
+- [ ] T037 [D] `GET /api/diagnostico`:
+  - devuelve `franja`, `dias_historia`, `semanas_faltantes`, `diagnostico` (o vacío con menos de
+    90 días), `conteo`, `costos`, `supuestos` y `avisos`, desde la última corrida lista;
+  - cada cifra lleva su etiqueta.
+- [ ] T038 [P] [D] Pruebas en `backend/jornadas/tests/test_diagnostico.py`:
+  - **La demo**: mejora de 0,2009 (con 3 decimales) y conteo de 32 de motor y 1 sin sugerencia.
+  - **Historia recortada a 60 días**: sin diagnóstico y con 5 semanas faltantes.
+  - **Un tipo de demanda que no le gana al dueño**: si la demo no trae ninguno, se verifica con los
+    `por_tipo` y el conteo que entrega el motor, sin inventar el caso.
+
+---
+
+## Phase 7: Historia E — Revisar, cambiar y aprobar la producción (P1)
+
+**Goal**: ver, cambiar, aprobar, reabrir y descargar (RF-024 a RF-031).
+
+**Independent Test**: cambiar una cantidad, escribir un número en la fila «sin sugerencia»,
+aprobar todo y descargar solo lo aprobado.
+
+- [ ] T039 [E] `GET /api/produccion`:
+  - las filas por local;
+  - la `pestana` de cada fila y el conteo de `pestanas` (RF-025);
+  - el aviso de día incompleto, calculado al leer (RN-001);
+  - `necesita_numero` y `cambiada`;
+  - las etiquetas (contrato).
+- [ ] T040 [E] `GET /api/productos/{id}/serie`:
+  - la serie de la corrida, si el producto pasó por el motor completo;
+  - si no, la venta de las últimas 8 semanas y `con_pronosticos: false` (RF-027).
+- [ ] T041 [E] Cambiar y aprobar filas (RF-028, RF-029):
+  - **`PATCH /api/produccion/filas/{id}`**:
+    - la cantidad tiene que ser mayor o igual a 0;
+    - entera si la empresa vende en unidades;
+    - con motivo si cambia una propuesta;
+    - sin motivo si la fila no tenía propuesta.
+  - **`POST .../filas/{id}/aprobar`**: guarda quién aprobó y a qué hora; si era la última fila
+    pendiente, la producción pasa a `aprobada` (RF-030).
+  - **`409 fila_aprobada`** al cambiar una fila ya aprobada.
+- [ ] T042 [E] Aprobar todo, reabrir y descargar (RF-029 a RF-031):
+  - **`POST /api/produccion/aprobar`**: todo o nada, con la lista de filas que faltan.
+  - **`POST /api/produccion/reabrir`**.
+  - **`GET /api/produccion/planilla.csv`**: con la codificación y las columnas de la planilla de
+    D15, solo las filas aprobadas.
+  - **Panel**: agregar el paso `cerrar_dia`.
+- [ ] T043 [E] Igualdad de la producción por la API: `GET /api/produccion` devuelve las mismas 9
+  columnas que T036, en `test_igualdad.py`.
+- [ ] T044 [P] [E] Pruebas de las vistas en `backend/jornadas/tests/test_produccion.py`:
+  - **Pestañas**: los conteos con la demo (1 por encargo, 33 en total).
+  - **Líneas descartadas**: con un archivo con 2 líneas con problema de un producto en días
+    distintos, la fila trae 2 líneas y 2 días (RF-025).
+  - **Serie** (`GET /api/productos/{id}/serie`): con motor completo, y con 60 días sin
+    pronósticos (RF-027).
+  - **Aprobar fila por fila**: guarda quién y a qué hora, y la última deja la producción
+    `aprobada`.
+  - **Cambios**:
+    - con motivo y sin motivo;
+    - una cantidad con decimales en una empresa que vende en unidades.
+  - **Aprobar todo**:
+    - falla por la fila «sin sugerencia»;
+    - pasa después de escribir su número.
+  - **Reabrir**.
+  - **La planilla**: solo trae filas aprobadas y abre con «;» y coma decimal.
+  - **Filas de varios días**: no tienen aprobación y traen `vendido_semana_pasada` (RF-026).
+
+**Checkpoint**: la producción del 26-06-2024 de la demo se aprueba y se descarga.
+
+---
+
+## Phase 8: Historia F — Cerrar el día (P1)
+
+**Goal**: subir el archivo del día, deducir, corregir, guardar y volver a aprender (RF-032 a
+RF-042).
+
+**Independent Test**: cerrar el 26-06-2024 con `dia_2024-06-26.csv` respondiendo «sí» y recibir
+la producción del 27-06-2024.
+
+- [ ] T045 [P] [F] Reglas del cierre en `jornadas/reglas.py`:
+  - **`estado(producido, vendido, unidades)`**: aplica RN-009 en su orden, con la comparación de
+    RN-008.
+  - **`acerto(sugerida, aprobada, vendido, agotado)`**: aplica RN-010.
+  - **`sobro(producido, vendido)`**.
+- [ ] T046 [P] [F] Pruebas de las reglas del cierre en `test_reglas.py`, con números a mano:
+  - **Los 5 estados**, más el día en que el local no abrió.
+  - **El umbral de 10 %**: justo en el borde y apenas por encima.
+  - **Comparación con unidades**: 9,5 vendidos contra 10 producidos.
+  - **Quién acertó**:
+    - sin agotar, con empate;
+    - agotado con lo aprobado mayor y producido igual a lo aprobado (acertó el cambio);
+    - agotado con lo aprobado menor (no se sabe);
+    - agotado con lo producido distinto de lo aprobado;
+    - una fila sin propuesta (no se calcula).
+- [ ] T047 [F] `POST /api/cierre/archivo` y `POST /api/cierre/archivo/{id}/asignacion`:
+  - **Día que se cierra**: lo decide el servidor (RF-032).
+  - **Columnas**: reutiliza la asignación del archivo aprobado, y si faltan columnas lo dice
+    (RF-033); `/asignacion` responde lo mismo que la subida.
+  - **Revisión**: `revision.revisar(..., modo="cierre")` (RF-034).
+  - **Productos nuevos**: los informa.
+  - **Original**: lo borra después de revisar.
+  - **Errores**:
+    - `409 sin_lineas_del_dia`, con las fechas que trae el archivo;
+    - `409 nada_que_cerrar`.
+- [ ] T048 [F] `POST /api/cierre/deducir` arma el borrador sin guardar (RF-035 a RF-037):
+  - lo producido según la respuesta de la persona;
+  - lo vendido del archivo, o 0 con origen `sin_lineas`;
+  - las correcciones de la persona, por local y producto;
+  - el estado y quién acertó;
+  - los productos de varios días, con lo producido opcional;
+  - con `no_abrio`, todo en 0, sin preguntas ni comparaciones.
+- [ ] T049 [F] `POST /api/cierre` guarda (RF-038 a RF-041), en una transacción:
+  - `Cierre` y `FilaCierre`;
+  - las ventas del día en `Venta`: las del archivo, las corregidas, un 0 con origen `cero_cierre`
+    para cada producto sin líneas, y las de varios días y productos nuevos;
+  - los productos nuevos como **propuesta**;
+  - la producción pasa a `cerrada`;
+  - `lanzar(empresa, "cierre")` (RF-039).
+
+  **Volver a cerrar** (RF-040):
+  - si ya hay cierre de ese día, se borran el cierre, sus filas y las ventas de ese día;
+  - la producción vuelve a `aprobada` antes de guardar el nuevo;
+  - `409 corrida_activa` si hay una corrida en curso;
+  - `409 siguiente_aprobado` si ya hay un producto del día siguiente aprobado.
+- [ ] T050 [F] Que se pueda volver a cerrar el último día (RF-032): el panel y las rutas del cierre
+  aceptan el día de la última producción aprobada, o el último cerrado si se cumple RF-040.
+- [ ] T051 [P] [F] Pruebas en `backend/jornadas/tests/test_cierre.py`:
+  - **Cerrar la demo** con `dia_2024-06-26.csv` y «sí»: 33 productos con estado, y la corrida
+    nueva sugiere el 2024-06-27.
+  - **Cierres que no se aceptan**:
+    - sin producción aprobada;
+    - un archivo de otro día (`dia_2024-06-27.csv`).
+  - **«El local no abrió»**: la historia avanza un día con ventas en 0.
+  - **Volver a cerrar**:
+    - reemplaza el cierre;
+    - con un producto del día siguiente aprobado, da 409.
+  - **Un producto nuevo** queda en propuesta y fuera del motor.
+  - **«No» con correcciones**.
+  - **Lo vendido corregido** queda marcado.
+  - **Dos locales**: una empresa con dos locales cierra con correcciones distintas por local.
+  - **Columnas cambiadas**: un archivo del día con otro encabezado pide reasignar (RF-033).
+  - **Día fuera de lo normal**: `dia_raro` queda guardado (RF-038).
+
+**Checkpoint**: el ciclo diario completo funciona con la demo.
+
+---
+
+## Phase 9: Historia G — Ver cómo resultó (P2)
+
+**Goal**: resumen, destacados y detalle del último día cerrado (RF-043, RF-044).
+
+**Independent Test**: con el cierre de la demo y una cantidad cambiada a mano, las reglas dan lo
+calculado a mano.
+
+- [ ] T052 [G] `GET /api/resultados`:
+  - **`resumen`**: las cuentas por estado y el total que sobró.
+  - **`destacados`**:
+    - los 3 que más sobraron, en cantidad, y a igual cantidad por nombre;
+    - los que se agotaron.
+  - **`productos`**.
+  - **`dia_raro`**.
+  - **`aviso_motor`** (RF-042).
+  - **Las etiquetas.**
+- [ ] T053 [P] [G] Pruebas en `backend/jornadas/tests/test_resultados.py`:
+  - **Un cierre armado a mano**: el orden de los destacados, el desempate y las etiquetas.
+  - **La demo**: el producto cambiado trae `acerto`, y viene `aviso_motor` (RF-042).
+
+---
+
+## Phase 10: Historia H — Mis datos (P2)
+
+**Goal**: descargar la historia, borrar la cuenta y que nadie vea datos de otra empresa (RF-045
+a RF-047).
+
+**Independent Test**: con dos cuentas, ninguna ve nada de la otra; al borrar una no queda nada
+suyo.
+
+- [ ] T054 [H] `GET /api/ventas/historia.csv`, con la codificación de D15 y las columnas de la
+  historia (RF-045).
+- [ ] T055 [H] `POST /api/cuenta/borrar` (RF-046): confirma la contraseña, borra todo en cascada,
+  borra los originales que queden en disco y cierra la sesión.
+- [ ] T056 [P] [H] Pruebas de privacidad en `backend/cuentas/tests/test_privacidad.py` (SC-004,
+  SC-005):
+  - **Rutas con `id` de otra empresa**: con dos cuentas con datos, cada ruta del contrato que
+    recibe un `id` da el mismo 404 que un `id` que no existe.
+  - **Rutas sin `id`**: devuelven solo lo de la propia empresa.
+  - **Borrar la cuenta**:
+    - no quedan filas de esa empresa en ningún modelo;
+    - no quedan archivos en `media/`.
+  - **Contraseña equivocada**: no borra nada.
+  - **Historia** (`historia.csv`): trae las 2.970 ventas de la demo, solo de esa empresa
+    (RF-045).
+
+---
+
+## Phase 11: Polish — recorrido completo, tiempos y documentación
+
+- [ ] T057 Prueba del recorrido completo (SC-001) en `backend/jornadas/tests/test_recorrido.py`,
+  solo con la API, en el orden de `quickstart.md`: de registrarse a la producción del 27-06-2024.
+  Revisa en cada respuesta que cada campo numérico tenga su etiqueta según la tabla «Etiquetas»
+  del contrato (principio VI), y que `GET /api/panel` dé el `paso` esperado en cada etapa.
+- [ ] T058 Medir el tiempo de aprender con la demo (SC-006), con el hilo real y
+  `TransactionTestCase`: desde
+  `confirmar` hasta `listo` en menos de 60 s. Anotar aquí la medición.
+- [ ] T059 [P] `README.md`:
+  - **Sección nueva «App web (API)»**, que dice:
+    - qué hace;
+    - cómo levantarla (`backend/.env`, `migrate`, `runserver`);
+    - cómo correr sus pruebas;
+    - que el frontend se conecta en la spec 006.
+  - **Lista del método SDD**: agregar el paso 6 (spec 004).
+  - **Declaración**: agregar Django y DRF a las herramientas.
+- [ ] T060 [P] Marcar 004 como «Hecha» en `specs/README.md` y la spec como «Implementada», con la
+  fecha.
+- [ ] T061 Correr las dos suites (`python -m unittest` en la raíz y `python manage.py test` en
+  `backend/`) y anotar aquí los totales y los tiempos.
+
+---
+
+## Dependencies & Execution Order
+
+- **Setup (1)** → **Foundational (2)** → A → B → C → D y E → F → G y H → **Polish (11)**.
+- **El orden sigue el recorrido de la demo**: cada historia usa los datos que deja la anterior
+  (no hay producción sin productos confirmados, ni cierre sin producción aprobada).
+- **Paralelo dentro de cada fase**: las tareas [P]. Los módulos puros (T018, T019, T029, T045) se
+  pueden escribir antes que sus vistas.
+- **Puerta**: T036 (igualdad). Si falla, no se sigue a la Historia D.
+
+### Parallel Opportunities
+
+- **Fase 2**: T008 y T009, una vez que existen los modelos de cuentas y empresas.
+- **Historia B**: T018, T019, T021 y T022 juntas; después T020 y las vistas.
+- **Historias C y F**: T029, T030, T045 y T046 (`reglas.py` y sus pruebas) mientras se hacen las
+  vistas.
+
+## Implementation Strategy
+
+- **MVP**: Setup, Foundational y las Historias A a E. La demo llega a aprobar la producción del
+  26-06-2024.
+- **Demo completa**: más la Historia F (cierre) y la G (cómo resultó).
+- **Cierre de la spec**: la Historia H y el Polish.
+- **Un commit por fase**, con las pruebas pasando antes de cada uno.
