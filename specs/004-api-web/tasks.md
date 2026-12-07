@@ -517,16 +517,16 @@ RF-021).
 **Independent Test**: cambiar una cantidad, escribir un número en la fila «sin sugerencia»,
 aprobar todo y descargar solo lo aprobado.
 
-- [ ] T039 [E] `GET /api/produccion`:
+- [x] T039 [E] `GET /api/produccion`:
   - las filas por local;
   - la `pestana` de cada fila y el conteo de `pestanas` (RF-025);
   - el aviso de día incompleto, calculado al leer (RN-001);
   - `necesita_numero` y `cambiada`;
   - las etiquetas (contrato).
-- [ ] T040 [E] `GET /api/productos/{id}/serie`:
+- [x] T040 [E] `GET /api/productos/{id}/serie`:
   - la serie de la corrida, si el producto pasó por el motor completo;
   - si no, la venta de las últimas 8 semanas y `con_pronosticos: false` (RF-027).
-- [ ] T041 [E] Cambiar y aprobar filas (RF-028, RF-029):
+- [x] T041 [E] Cambiar y aprobar filas (RF-028, RF-029):
   - **`PATCH /api/produccion/filas/{id}`**:
     - la cantidad tiene que ser mayor o igual a 0;
     - entera si la empresa vende en unidades;
@@ -535,15 +535,15 @@ aprobar todo y descargar solo lo aprobado.
   - **`POST .../filas/{id}/aprobar`**: guarda quién aprobó y a qué hora; si era la última fila
     pendiente, la producción pasa a `aprobada` (RF-030).
   - **`409 fila_aprobada`** al cambiar una fila ya aprobada.
-- [ ] T042 [E] Aprobar todo, reabrir y descargar (RF-029 a RF-031):
+- [x] T042 [E] Aprobar todo, reabrir y descargar (RF-029 a RF-031):
   - **`POST /api/produccion/aprobar`**: todo o nada, con la lista de filas que faltan.
   - **`POST /api/produccion/reabrir`**.
   - **`GET /api/produccion/planilla.csv`**: con la codificación y las columnas de la planilla de
     D15, solo las filas aprobadas.
   - **Panel**: agregar el paso `cerrar_dia`.
-- [ ] T043 [E] Igualdad de la producción por la API: `GET /api/produccion` devuelve las mismas 9
+- [x] T043 [E] Igualdad de la producción por la API: `GET /api/produccion` devuelve las mismas 9
   columnas que T036, en `test_igualdad.py`.
-- [ ] T044 [P] [E] Pruebas de las vistas en `backend/jornadas/tests/test_produccion.py`:
+- [x] T044 [P] [E] Pruebas de las vistas en `backend/jornadas/tests/test_produccion.py`:
   - **Pestañas**: los conteos con la demo (1 por encargo, 33 en total).
   - **Líneas descartadas**: con un archivo con 2 líneas con problema de un producto en días
     distintos, la fila trae 2 líneas y 2 días (RF-025).
@@ -562,6 +562,31 @@ aprobar todo y descargar solo lo aprobado.
   - **Filas de varios días**: no tienen aprobación y traen `vendido_semana_pasada` (RF-026).
 
 **Checkpoint**: la producción del 26-06-2024 de la demo se aprueba y se descarga.
+
+- **Resultado (2026-12-07)**: 198 pruebas OK en 51 s (25 nuevas). T043 pasa: `GET /api/produccion`
+  devuelve las mismas 9 columnas que el motor, en el mismo orden y local. Con el servidor real y
+  `curl`: la demo aprende; «aprobar todo» da `faltan_numeros` con la fila del 860; se cambia una
+  cantidad con motivo, se escribe 0,5 en el 860, se aprueba todo, el panel pasa a `cerrar_dia`
+  del 2024-06-26 y la planilla trae las 33 filas con BOM, «;» y coma decimal.
+- **Hallazgo** (`medido`): la serie de un producto (RF-027) es exacta contra el motor con la misma
+  tabla; contra el CSV leído por pandas los pronósticos sin redondear cambian en el dígito 16, por
+  las 15 cantidades de la Fase 5. Redondeados a 1 decimal (la producción) son iguales.
+- **Decisiones al implementar**:
+  - `FilaProduccion.aprobada` guarda la cantidad que eligió la persona y la fila está aprobada
+    cuando tiene `aprobada_en`. Así un cambio guardado con `PATCH` no se pierde antes de aprobar,
+    y reabrir quita las aprobaciones sin borrar lo escrito; lo aprobado igual a la propuesta
+    vuelve a ser solo propuesta.
+  - En la API, `cantidad` es lo escrito sin aprobar y `aprobada` solo aparece aprobada.
+  - Sin unidades, la cantidad admite 1 decimal como máximo (RF-028).
+  - Volver a la propuesta no es un cambio: no pide motivo y lo borra.
+  - El orden de las filas es el del motor (RN-010): alfabético por producto; los de varios días
+    van después, por nombre.
+  - La pestaña de una fila de varios días es `varios_dias` aunque tenga líneas descartadas.
+  - Nuevos `409 fila_varios_dias` y `409 dia_cerrado` en cambiar, aprobar y reabrir; «aprobar
+    todo» con el día ya aprobado responde `200` sin cambiar nada (contrato).
+  - La serie sin motor llega hasta la última fecha de la historia: un día sin línea es 0
+    (`supuesto`, declarado) y antes de la historia, `null`.
+  - El panel suma el paso `cerrar_dia` con la fecha de la producción aprobada.
 
 ---
 

@@ -8,4 +8,11 @@ urlpatterns = [
     path("corrida", views.CorridaVista.as_view()),
     path("corrida/reintentar", views.ReintentarVista.as_view()),
     path("diagnostico", views.DiagnosticoVista.as_view()),
+    path("productos/<int:id>/serie", views.SerieVista.as_view()),
+    path("produccion", views.ProduccionVista.as_view()),
+    path("produccion/aprobar", views.AprobarTodoVista.as_view()),
+    path("produccion/reabrir", views.ReabrirVista.as_view()),
+    path("produccion/planilla.csv", views.PlanillaVista.as_view()),
+    path("produccion/filas/<int:id>", views.FilaVista.as_view()),
+    path("produccion/filas/<int:id>/aprobar", views.AprobarFilaVista.as_view()),
 ]

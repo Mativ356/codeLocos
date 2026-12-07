@@ -316,6 +316,18 @@ La última producción de la empresa.
   solo sugiere productos de un día."` y `"vendido_semana_pasada": {"valor", "etiqueta":
   "medido"}` (RF-026).
 - **`409 {"error": "sin_produccion"}`**: todavía no hay una corrida lista.
+- **Campos de cada fila de un día** (decididos al implementar la Historia E):
+  - `etiqueta_sugerida`: `estimado` si el origen es el motor, `medido` en los demás (spec 002,
+    RN-008); `propuesta.etiqueta` es la misma, y `redondeo` dice `"a la unidad"` cuando la
+    empresa vende en unidades (el redondeo es `supuesto`, RN-003).
+  - `cantidad`: lo que escribió la persona y todavía no aprueba (un cambio, o un número en una
+    fila sin propuesta); `null` si no escribió nada. Al aprobar, pasa a `aprobada`.
+  - `aprobada`: `{"valor", "etiqueta": "medido"}` solo si la fila está aprobada; `aprobada_por`
+    es el nombre de quien aprobó.
+  - `cambiada`: la cantidad elegida es distinta de la propuesta.
+- **La respuesta trae también** `id`, `avisos` (el de día incompleto y los del motor),
+  `faltan_numeros` (los `id` de las filas que necesitan un número), `costos` y
+  `texto_etiquetas`.
 
 ### `GET /api/productos/{id}/serie?local={local_id}`
 
@@ -328,26 +340,32 @@ Detalle de un producto en un local (RF-027). Con un solo local, `local` se puede
 ```
 
 Sin motor completo o con varios días: `"con_pronosticos": false`, solo las fechas y la venta de las
-últimas 8 semanas.
+últimas 8 semanas, hasta la última fecha de la historia. Un día sin línea dentro de la historia
+es 0 y se declara en `supuestos`; antes de la historia, `null`. Con varios locales, `local` es
+obligatorio (`400`). `404 no_existe` si el producto nunca se vendió en ese local.
 
 ### `PATCH /api/produccion/filas/{id}`
 
 Cambia la cantidad de una fila (RF-028).
 
-- **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}`.
+- **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}`. Guarda la cantidad sin aprobar;
+  `"cantidad": null` borra lo escrito. Volver a la propuesta no es un cambio y no pide motivo.
 - **`200`**: la fila.
 - **`400`**:
   - la cantidad es negativa;
-  - tiene decimales en una empresa que vende en unidades;
+  - tiene decimales en una empresa que vende en unidades, o más de 1 decimal en una que no;
   - falta el motivo cuando cambia una propuesta.
 - **`409 {"error": "fila_aprobada"}`**: la fila ya está aprobada; hay que reabrir el día.
+- **`409 {"error": "fila_varios_dias"}`**: los productos de varios días no llevan cantidad ni
+  aprobación (RF-026). **`409 {"error": "dia_cerrado"}`**: el día ya se cerró.
 
 ### `POST /api/produccion/filas/{id}/aprobar`
 
 Aprueba un producto (RF-029).
 
-- **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}` es opcional. Sin cantidad se aprueba la
-  propuesta.
+- **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}` es opcional. Sin cantidad se aprueba lo que
+  la persona escribió antes o, si no escribió nada, la propuesta.
+- Si era la última fila pendiente, la producción pasa a `aprobada` (RF-030).
 - **`200`**: la fila.
 - **`409 {"error": "necesita_numero"}`**: la fila no tiene propuesta y no se mandó una cantidad.
 
@@ -357,15 +375,19 @@ Aprueba todo el día (RF-029, RF-030).
 
 - **`200`**: la producción, con estado `aprobada`.
 - **`409 {"error": "faltan_numeros", "filas": [51, 77]}`**: no se aprueba nada.
+- Con la producción ya aprobada responde `200` sin cambiar nada; `409 dia_cerrado` si se cerró.
 
 ### `POST /api/produccion/reabrir`
 
-- **`200`**: la producción vuelve a `pendiente` y sus filas quedan sin aprobar.
+- **`200`**: la producción vuelve a `pendiente` y sus filas quedan sin aprobar. Lo que la persona
+  escribió (cambios con su motivo y números en filas sin propuesta) se conserva.
 - **`409 {"error": "dia_cerrado"}`**.
 
 ### `GET /api/produccion/planilla.csv`
 
-Solo las filas aprobadas, en el formato de D15 (RF-031).
+Solo las filas aprobadas, en el formato de D15 (RF-031), con el nombre
+`produccion_<AAAA-MM-DD>.csv`. «Motivo del cambio» va con su nombre («Evento») y «Aprobada a las»
+como `AAAA-MM-DD HH:MM`, hora de Chile.
 
 ---
 

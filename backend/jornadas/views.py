@@ -5,16 +5,19 @@ Los productos son de `ventas`, pero confirmarlos lanza el motor, así que sus vi
 """
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from empresas.panel import ultima_fecha
 from empresas.serializers import costos
-from jornadas import motor
-from jornadas.models import Corrida, Produccion
+from jornadas import aprobar, motor
+from jornadas.models import Corrida, FilaProduccion, MotivoCambio, Produccion
 from jornadas.reglas import redondear
-from justo.api import Conflicto, NoExiste, cifra, empresa_de
+from empresas.models import Local
+from justo.api import Conflicto, NoExiste, buscar, cifra, empresa_de
+from justo.descargas import respuesta_csv
 from produccion.nucleo import CLAVES_ESCENARIO
 from ventas.models import Producto, Venta
 
@@ -256,3 +259,113 @@ class DiagnosticoVista(APIView):
                 "etiquetas": ETIQUETAS_DIAGNOSTICO,
             }
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# Producción (RF-024 a RF-031)
+# ---------------------------------------------------------------------------------------------
+
+def fila_de(request, id):
+    empresa = empresa_de(request)
+    consulta = FilaProduccion.objects.select_related("produccion__empresa", "producto", "local", "aprobada_por")
+    return buscar(FilaProduccion, empresa, id, campo_empresa="produccion__empresa", consulta=consulta)
+
+
+def respuesta_fila(fila):
+    fila.refresh_from_db()
+    return Response(aprobar.datos_fila(fila, bool(fila.produccion.empresa.vende_en_unidades)))
+
+
+class ProduccionVista(APIView):
+    """`GET /api/produccion`: la última producción de la empresa, por local."""
+
+    def get(self, request):
+        return Response(aprobar.datos_produccion(aprobar.ultima_produccion(empresa_de(request))))
+
+
+class FilaVista(APIView):
+    """`PATCH /api/produccion/filas/{id}`: cambia la cantidad, sin aprobar (RF-028)."""
+
+    def patch(self, request, id):
+        fila = fila_de(request, id)
+        with transaction.atomic():
+            aprobar.cambiar(fila, request.data)
+        return respuesta_fila(fila)
+
+
+class AprobarFilaVista(APIView):
+    """`POST /api/produccion/filas/{id}/aprobar` (RF-029)."""
+
+    def post(self, request, id):
+        fila = fila_de(request, id)
+        aprobar.aprobar_fila(fila, request.user, request.data)
+        return respuesta_fila(fila)
+
+
+class AprobarTodoVista(APIView):
+    """`POST /api/produccion/aprobar`: todo o nada (RF-029, RF-030)."""
+
+    def post(self, request):
+        produccion = aprobar.ultima_produccion(empresa_de(request))
+        aprobar.aprobar_todo(produccion, request.user)
+        return Response(aprobar.datos_produccion(produccion))
+
+
+class ReabrirVista(APIView):
+    """`POST /api/produccion/reabrir` (RF-030)."""
+
+    def post(self, request):
+        produccion = aprobar.ultima_produccion(empresa_de(request))
+        aprobar.reabrir(produccion)
+        return Response(aprobar.datos_produccion(produccion))
+
+
+COLUMNAS_PLANILLA = [
+    "Local", "Producto", "Categoría", "Cantidad aprobada", "Cantidad sugerida (estimado)",
+    "Motivo del cambio", "Aprobada por", "Aprobada a las",
+]
+
+
+class PlanillaVista(APIView):
+    """`GET /api/produccion/planilla.csv`: solo las filas aprobadas, en el formato de D15 (RF-031)."""
+
+    def get(self, request):
+        produccion = aprobar.ultima_produccion(empresa_de(request))
+        filas = [f for f in aprobar.filas_de(produccion) if f.aprobada_en is not None]
+        return respuesta_csv(
+            f"produccion_{produccion.fecha.isoformat()}.csv",
+            COLUMNAS_PLANILLA,
+            (
+                [
+                    f.local.nombre,
+                    f.producto.nombre,
+                    f.columnas.get("Categoría") if f.columnas else f.producto.categoria,
+                    f.aprobada,
+                    f.sugerida,
+                    MotivoCambio(f.motivo).label if f.motivo else None,
+                    f.aprobada_por.nombre if f.aprobada_por else None,
+                    timezone.localtime(f.aprobada_en).strftime("%Y-%m-%d %H:%M"),
+                ]
+                for f in filas
+            ),
+        )
+
+
+class SerieVista(APIView):
+    """`GET /api/productos/{id}/serie?local={local_id}` (RF-027)."""
+
+    def get(self, request, id):
+        empresa = empresa_de(request)
+        producto = buscar(Producto, empresa, id)
+        id_local = request.query_params.get("local")
+        if id_local is None:
+            locales = list(empresa.locales.all()[:2])
+            if len(locales) != 1:
+                raise serializers.ValidationError({"local": ["Indica el local: tu empresa tiene varios."]})
+            local = locales[0]
+        else:
+            local = buscar(Local, empresa, id_local)
+        datos = aprobar.serie(empresa, producto, local)
+        if datos is None:
+            raise NoExiste()
+        return Response(datos)

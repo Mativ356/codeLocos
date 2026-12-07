@@ -10,6 +10,7 @@ El motor corre 3 veces con la demo (unos 18 segundos cada una), una sola vez par
 """
 import pandas as pd
 from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
 
 from jornadas import motor
 from jornadas.models import Corrida, FilaProduccion, Produccion
@@ -31,7 +32,7 @@ def filas_guardadas(empresa):
 class IgualdadTest(ConMediaTemporal, TestCase):
     @classmethod
     def setUpTestData(cls):
-        _, cls.empresa, cliente = crear_cuenta()
+        cls.usuario, cls.empresa, cliente = crear_cuenta()
         revision = subir_historia(cliente, archivo_demo("tienda_demo.csv"), nombre="tienda_demo.csv")
         assert revision.json()["veredicto"] == "aprobado", revision.json()
         with override_settings(JUSTO_MOTOR_EN_HILO=False), cls.captureOnCommitCallbacks(execute=True):
@@ -115,3 +116,58 @@ class IgualdadTest(ConMediaTemporal, TestCase):
         sin_sugerencia = FilaProduccion.objects.filter(produccion__empresa=self.empresa, sugerida__isnull=True)
         self.assertEqual(sin_sugerencia.count(), 1)
         self.assertIsNone(sin_sugerencia.get().propuesta)
+
+
+    # -----------------------------------------------------------------------------------------
+    # La producción por la API (T043, T044)
+    # -----------------------------------------------------------------------------------------
+
+    def cliente(self):
+        cliente = APIClient()
+        cliente.force_authenticate(self.usuario)
+        return cliente
+
+    def test_la_api_devuelve_las_mismas_columnas(self):
+        """T043: `GET /api/produccion` trae las mismas 9 columnas, en el mismo orden y local."""
+        datos = self.cliente().get("/api/produccion").json()
+        por_api = [
+            {"Local": local["local"]["nombre"], **fila["columnas"]}
+            for local in datos["locales"]
+            for fila in local["filas"]
+        ]
+        self.assertEqual(por_api, self.con_tabla.filas)
+        self.assertEqual(por_api, self.con_directo.filas)
+        self.assertEqual(
+            [list(fila["columnas"]) for local in datos["locales"] for fila in local["filas"]][0],
+            [c for c in self.con_directo.filas[0] if c != "Local"],
+        )
+
+    def test_pestanas_de_la_demo(self):
+        datos = self.cliente().get("/api/produccion").json()
+        self.assertEqual(datos["pestanas"], {"todos": 33, "revisar": 0, "por_encargo": 1, "varios_dias": 0})
+        encargo = [f for f in datos["locales"][0]["filas"] if f["pestana"] == "por_encargo"]
+        self.assertEqual([f["producto"]["nombre"] for f in encargo], ["860"])
+        self.assertTrue(encargo[0]["necesita_numero"])
+        self.assertEqual(datos["faltan_numeros"], [encargo[0]["id"]])
+        motor_fila = next(f for f in datos["locales"][0]["filas"] if f["columnas"]["Origen de la sugerencia"] == "motor")
+        self.assertEqual(motor_fila["etiqueta_sugerida"], "estimado")
+        self.assertEqual(motor_fila["propuesta"]["etiqueta"], "estimado")
+
+    def test_serie_con_motor_completo(self):
+        producto = FilaProduccion.objects.filter(produccion__empresa=self.empresa).order_by("orden")[1].producto
+        datos = self.cliente().get(f"/api/productos/{producto.id}/serie").json()
+        self.assertTrue(datos["con_pronosticos"])
+        self.assertEqual(len(datos["fechas"]), 57)  # las 8 semanas medidas y la fecha sugerida
+        self.assertEqual(datos["fechas"][-1], "2024-06-26")
+        self.assertIsNone(datos["venta"][-1])
+        self.assertIsNotNone(datos["agente"][-1])
+        self.assertEqual(datos["etiquetas"], {"venta": "medido", "agente": "estimado", "dueno": "estimado"})
+        self.assertEqual(datos["costos"]["escenario"], "Panadería: margen 60 %, lo que sobra se bota")
+        # La serie es la del motor con la misma tabla, exacta. Contra el CSV leído por pandas los
+        # pronósticos sin redondear cambian en el dígito 16, por las 15 cantidades que pandas lee
+        # distinto (prueba de arriba); redondeados a 1 decimal, en la producción, son iguales.
+        esperada = next(s for s in self.con_tabla.series if s["producto"] == producto.nombre)
+        self.assertEqual(datos["fechas"], [f.isoformat() for f in esperada["fechas"]])
+        self.assertEqual(datos["venta"], esperada["venta"])
+        self.assertEqual(datos["agente"], esperada["agente"])
+        self.assertEqual(datos["dueno"], esperada["dueno"])

@@ -6,7 +6,8 @@ Los pasos se agregan con sus historias:
 - `revisar_productos` (B): el archivo se aprobó y faltan confirmar los productos;
 - `aprendiendo` (C): hay una corrida en cola o aprendiendo;
 - `fallo` (C): la última corrida falló o quedó a medias; se puede reintentar;
-- `aprobar` (C): hay una producción pendiente para su fecha (`fecha`).
+- `aprobar` (C): hay una producción pendiente para su fecha (`fecha`);
+- `cerrar_dia` (E): la última producción está aprobada; se cierra ese día (`fecha`).
 """
 from django.db.models import Max
 from django.utils import timezone
@@ -113,7 +114,9 @@ def armar_panel(empresa, ahora=None):
                 paso = "aprendiendo"
             elif corrida is not None and corrida.estado == Corrida.Estado.FALLO:
                 paso = "fallo"
-            elif produccion is not None:
+            elif produccion is not None and produccion.estado == Produccion.Estado.APROBADA:
+                paso, fecha = "cerrar_dia", produccion.fecha.isoformat()
+            elif produccion is not None and produccion.estado == Produccion.Estado.PENDIENTE:
                 paso, fecha = "aprobar", produccion.fecha.isoformat()
             # Sin corrida ni producción, confirmar de nuevo la lanza: queda en revisar_productos.
     aviso = aviso_dia_incompleto(empresa, ahora)
