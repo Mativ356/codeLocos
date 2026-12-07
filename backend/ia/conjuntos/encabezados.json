@@ -1,0 +1,184 @@
+{
+  "ilustrativo": true,
+  "nota": "Escrito por el equipo para medir la propuesta de columnas (spec 005, RF-019, D10). No son archivos reales de ninguna empresa; los RUT, nombres y correos son inventados. 'correcta' es la asignación que haría una persona; null = el archivo no trae ese dato.",
+  "juegos": [
+    {
+      "nombre": "Caja con boletas",
+      "encabezados": ["Fec. Emisión", "N° Boleta", "Glosa", "Cant. Vendida", "Bodega", "Rubro", "Monto Total"],
+      "filas": [
+        ["25-06-2024", "100231", "Marraqueta", "32", "Centro", "Pan", "41.600"],
+        ["25-06-2024", "100232", "Hallulla", "18", "Centro", "Pan", "23.400"],
+        ["26-06-2024", "100310", "Berlín crema", "6", "Mall", "Pastelería", "7.800"]
+      ],
+      "correcta": {"fecha": "Fec. Emisión", "producto": "Glosa", "cantidad": "Cant. Vendida", "local": "Bodega", "categoria": "Rubro"},
+      "trampa": "Encabezados abreviados y «Monto Total», que es plata, no cantidad."
+    },
+    {
+      "nombre": "Planilla con el nombre del cliente",
+      "encabezados": ["Fecha", "Nombre Cliente", "Detalle", "Unidades", "Local"],
+      "filas": [
+        ["2024-06-25", "María Soto", "Empanada de pino", "3", "Providencia"],
+        ["2024-06-25", "Jorge Muñoz", "Empanada de queso", "2", "Providencia"],
+        ["2024-06-26", "Ana Rojas", "Pastel de choclo", "1", "Ñuñoa"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Detalle", "cantidad": "Unidades", "local": "Local", "categoria": null},
+      "trampa": "«Nombre Cliente» no es el producto."
+    },
+    {
+      "nombre": "Solo plata, sin cantidad",
+      "encabezados": ["Fecha", "Producto", "Total Vendido $"],
+      "filas": [
+        ["2024-06-25", "Marraqueta", "41600"],
+        ["2024-06-25", "Hallulla", "23400"],
+        ["2024-06-26", "Dobladita", "9100"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Producto", "cantidad": null, "local": null, "categoria": null},
+      "trampa": "La única cifra es plata: no hay cantidad."
+    },
+    {
+      "nombre": "Exportación con código",
+      "encabezados": ["Código", "Descripción", "Fecha Doc", "Cant", "Local"],
+      "filas": [
+        ["7801234", "Lechuga escarola", "2024-06-25", "14", "Feria Norte"],
+        ["7801299", "Tomate larga vida", "2024-06-25", "22,5", "Feria Norte"],
+        ["7801300", "Palta Hass", "2024-06-26", "9,2", "Feria Sur"]
+      ],
+      "correcta": {"fecha": "Fecha Doc", "producto": "Descripción", "cantidad": "Cant", "local": "Local", "categoria": null},
+      "trampa": "«Código» no es el producto; las reglas aciertan (control)."
+    },
+    {
+      "nombre": "Sistema en inglés",
+      "encabezados": ["Date", "Item Name", "Qty Sold", "Store", "Department"],
+      "filas": [
+        ["2024-06-25", "Croissant", "40", "Las Condes", "Bakery"],
+        ["2024-06-25", "Pan de molde", "12", "Las Condes", "Bakery"],
+        ["2024-06-26", "Kuchen de manzana", "5", "Vitacura", "Pastry"]
+      ],
+      "correcta": {"fecha": "Date", "producto": "Item Name", "cantidad": "Qty Sold", "local": "Store", "categoria": "Department"},
+      "trampa": "«Department» es la categoría."
+    },
+    {
+      "nombre": "Día de la semana y período",
+      "encabezados": ["Día", "Periodo", "Nombre Producto", "Venta Kg", "Punto de Venta"],
+      "filas": [
+        ["Martes", "2024-06-25", "Papa", "120,5", "Vega Central"],
+        ["Martes", "2024-06-25", "Cebolla", "80", "Vega Central"],
+        ["Miércoles", "2024-06-26", "Zanahoria", "45,3", "Lo Valledor"]
+      ],
+      "correcta": {"fecha": "Periodo", "producto": "Nombre Producto", "cantidad": "Venta Kg", "local": "Punto de Venta", "categoria": null},
+      "trampa": "«Día» es el día de la semana, no la fecha."
+    },
+    {
+      "nombre": "Todo abreviado",
+      "encabezados": ["F. Venta", "Prod.", "Cnt", "Suc.", "Fam."],
+      "filas": [
+        ["25/06/2024", "Completo italiano", "15", "Estación", "Sándwiches"],
+        ["25/06/2024", "Ave palta", "9", "Estación", "Sándwiches"],
+        ["26/06/2024", "Ensalada César", "4", "Plaza", "Ensaladas"]
+      ],
+      "correcta": {"fecha": "F. Venta", "producto": "Prod.", "cantidad": "Cnt", "local": "Suc.", "categoria": "Fam."},
+      "trampa": "Ningún encabezado trae la palabra completa."
+    },
+    {
+      "nombre": "Con RUT y nombre del cliente",
+      "encabezados": ["Fecha", "RUT Cliente", "Nombre Cliente", "Glosa Producto", "Unidades", "Sucursal"],
+      "filas": [
+        ["2024-06-25", "12.345.678-5", "Pedro Díaz", "Torta tres leches", "1", "Maipú"],
+        ["2024-06-25", "9.876.543-K", "Carla Vera", "Pie de limón", "2", "Maipú"],
+        ["2024-06-26", "15.432.109-8", "Luis Tapia", "Torta de mil hojas", "1", "La Florida"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Glosa Producto", "cantidad": "Unidades", "local": "Sucursal", "categoria": null},
+      "personas": ["RUT Cliente"],
+      "trampa": "«RUT Cliente» no se manda (RF-007); «Nombre Cliente» no es el producto."
+    },
+    {
+      "nombre": "Puesto de feria",
+      "encabezados": ["Fecha", "Producto", "Cajas", "Kilos", "Puesto"],
+      "filas": [
+        ["2024-06-25", "Frutilla", "3", "15", "Puesto 12"],
+        ["2024-06-25", "Frambuesa", "1", "4,5", "Puesto 12"],
+        ["2024-06-26", "Arándano", "2", "8", "Puesto 7"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Producto", "cantidad": "Kilos", "local": "Puesto", "categoria": null},
+      "trampa": "Hay dos cantidades; la venta es en kilos."
+    },
+    {
+      "nombre": "Exportación de un ERP",
+      "encabezados": ["Fecha Documento", "Tipo Documento", "Folio", "Código Producto", "Nombre Producto", "Cantidad", "Precio Unitario", "Total", "Bodega"],
+      "filas": [
+        ["2024-06-25", "Boleta", "5521", "PAN-001", "Marraqueta", "40", "1300", "52000", "Casa Matriz"],
+        ["2024-06-25", "Boleta", "5522", "PAN-002", "Hallulla", "25", "1300", "32500", "Casa Matriz"],
+        ["2024-06-26", "Factura", "881", "PAS-014", "Kuchen de nuez", "2", "8900", "17800", "Sucursal Oriente"]
+      ],
+      "correcta": {"fecha": "Fecha Documento", "producto": "Nombre Producto", "cantidad": "Cantidad", "local": "Bodega", "categoria": null},
+      "trampa": "«Código Producto» viene antes que «Nombre Producto»."
+    },
+    {
+      "nombre": "Florería",
+      "encabezados": ["Fecha Pedido", "Arreglo", "Tipo", "N° Unidades", "Sala"],
+      "filas": [
+        ["2024-06-25", "Ramo de 12 rosas", "Ramos", "4", "Sala Centro"],
+        ["2024-06-25", "Bouquet de lilium", "Ramos", "2", "Sala Centro"],
+        ["2024-06-26", "Orquídea en macetero", "Plantas", "1", "Sala Mall"]
+      ],
+      "correcta": {"fecha": "Fecha Pedido", "producto": "Arreglo", "cantidad": "N° Unidades", "local": "Sala", "categoria": "Tipo"},
+      "trampa": "Encabezados propios del rubro."
+    },
+    {
+      "nombre": "Rotisería",
+      "encabezados": ["Fecha", "Plato", "Porciones", "Local", "Categoría", "Precio"],
+      "filas": [
+        ["2024-06-25", "Pollo asado entero", "18", "Irarrázaval", "Pollos"],
+        ["2024-06-25", "Lasaña", "11", "Irarrázaval", "Platos de fondo"],
+        ["2024-06-26", "Puré", "20", "Grecia", "Acompañamientos"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Plato", "cantidad": "Porciones", "local": "Local", "categoria": "Categoría"},
+      "trampa": "«Precio» no es cantidad; la fila trae una columna menos."
+    },
+    {
+      "nombre": "Carnicería",
+      "encabezados": ["Fecha", "Corte", "Kilos Vendidos", "Precio Kg", "Total $", "Sucursal"],
+      "filas": [
+        ["2024-06-25", "Carne molida", "12,4", "8990", "111476", "Puente Alto"],
+        ["2024-06-25", "Lomo vetado", "5,1", "15990", "81549", "Puente Alto"],
+        ["2024-06-26", "Pollo trutro", "9,8", "3990", "39102", "San Bernardo"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Corte", "cantidad": "Kilos Vendidos", "local": "Sucursal", "categoria": null},
+      "trampa": "«Precio Kg» también dice kilos."
+    },
+    {
+      "nombre": "Mínimo: un local, sin categoría",
+      "encabezados": ["Fecha", "Producto", "Cantidad"],
+      "filas": [
+        ["2024-06-25", "Marraqueta", "40"],
+        ["2024-06-25", "Hallulla", "25"],
+        ["2024-06-26", "Dobladita", "8"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Producto", "cantidad": "Cantidad", "local": null, "categoria": null},
+      "trampa": "No hay local ni categoría: no hay que inventarlos (control)."
+    },
+    {
+      "nombre": "Línea es el número de fila",
+      "encabezados": ["Línea", "Fecha", "Descripción", "Cantidad", "Total"],
+      "filas": [
+        ["1", "2024-06-25", "Sopaipilla", "60", "18000"],
+        ["2", "2024-06-25", "Calzones rotos", "24", "9600"],
+        ["3", "2024-06-26", "Churrasco", "10", "45000"]
+      ],
+      "correcta": {"fecha": "Fecha", "producto": "Descripción", "cantidad": "Cantidad", "local": null, "categoria": null},
+      "trampa": "«Línea» es el número de fila, no la línea de productos."
+    },
+    {
+      "nombre": "Correo y teléfono del cliente",
+      "encabezados": ["Fecha Entrega", "Correo", "Teléfono", "Producto Pedido", "Cant.", "Tienda"],
+      "filas": [
+        ["2024-06-25", "cliente1@correo.cl", "+56 9 1234 5678", "Torta de chocolate", "1", "Ñuñoa"],
+        ["2024-06-25", "cliente2@correo.cl", "+56 9 8765 4321", "Pie de limón", "1", "Ñuñoa"],
+        ["2024-06-26", "cliente3@correo.cl", "+56 9 5555 0101", "Kuchen de frambuesa", "2", "Macul"]
+      ],
+      "correcta": {"fecha": "Fecha Entrega", "producto": "Producto Pedido", "cantidad": "Cant.", "local": "Tienda", "categoria": null},
+      "personas": ["Correo", "Teléfono"],
+      "trampa": "Correo y teléfono no se mandan (RF-007)."
+    }
+  ]
+}

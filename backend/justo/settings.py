@@ -3,6 +3,7 @@
 Los secretos se leen de `backend/.env` (RN-013), que no se sube al repositorio. Ver
 `backend/.env.example`.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
     "empresas",
     "ventas",
     "jornadas",
+    "ia",
 ]
 
 MIDDLEWARE = [
@@ -138,10 +140,29 @@ REST_FRAMEWORK = {
 # El motor corre en un hilo aparte; las pruebas pueden correrlo en el mismo hilo (D10).
 JUSTO_MOTOR_EN_HILO = True
 
+# IA (spec 005, D3). Opcional: sin clave, todo sale de las reglas de la spec 004. Con
+# `manage.py test` queda apagada aunque haya clave, para que ninguna prueba llame a la red; las
+# que la usan la encienden con `override_settings` y un transporte falso.
+IA_BASE_URL = _ENV.get("IA_BASE_URL", "").rstrip("/")
+DASHSCOPE_API_KEY = _ENV.get("DASHSCOPE_API_KEY", "")
+IA_MODELO = _ENV.get("IA_MODELO", "qwen4-35b-a3b")
+IA_MODELO_RESPALDO = _ENV.get("IA_MODELO_RESPALDO", "")
+IA_EXTRAS = json.loads(_ENV.get("IA_EXTRAS") or "{}")
+IA_TIMEOUT = float(_ENV.get("IA_TIMEOUT") or 15)
+IA_PARTES = [p.strip() for p in (_ENV.get("IA_PARTES") or "columnas,duracion,explicacion").split(",") if p.strip()]
+IA_TANDA = int(_ENV.get("IA_TANDA") or 40)
+IA_ACTIVA = bool(IA_BASE_URL and DASHSCOPE_API_KEY) and not PRUEBAS
+TYPESAFE_API_KEY = _ENV.get("TYPESAFE_API_KEY", "")
+IA_JEV_UMBRAL = float(_ENV.get("IA_JEV_UMBRAL") or 0.8)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"consola": {"class": "logging.StreamHandler"}},
     # En las pruebas solo se muestran advertencias y errores.
-    "loggers": {"justo": {"handlers": ["consola"], "level": "WARNING" if PRUEBAS else "INFO"}},
+    "loggers": {
+        "justo": {"handlers": ["consola"], "level": "WARNING" if PRUEBAS else "INFO"},
+        # Las pruebas de la IA fallan a propósito; sus avisos se revisan con `assertLogs`.
+        "justo.ia": {"level": "ERROR" if PRUEBAS else "INFO"},
+    },
 }

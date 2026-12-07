@@ -1,0 +1,76 @@
+{
+  "ilustrativo": true,
+  "nota": "Escrito por el equipo para medir la propuesta de duración (spec 005, RF-019, D10). «un_dia»: lo que no se vende el día en que se hace o se recibe se pierde o no se puede vender igual al día siguiente; «varios_dias»: aguanta más de un día a la venta. Los de la demo son códigos (FreshRetailNet viene anonimizado), por eso esta lista.",
+  "rubros": {
+    "panaderia_pasteleria": [
+      {"nombre": "Marraqueta", "categoria": "Pan", "duracion": "un_dia"},
+      {"nombre": "Hallulla", "categoria": "Pan", "duracion": "un_dia"},
+      {"nombre": "Dobladita", "categoria": "Pan", "duracion": "un_dia"},
+      {"nombre": "Coliza", "categoria": "Pan", "duracion": "un_dia"},
+      {"nombre": "Berlín de crema", "categoria": "Pastelería", "duracion": "un_dia"},
+      {"nombre": "Pan amasado", "categoria": "Pan", "duracion": "un_dia"},
+      {"nombre": "Torta de mil hojas", "categoria": "Tortas", "duracion": "varios_dias"},
+      {"nombre": "Queque de naranja", "categoria": "Queques", "duracion": "varios_dias"},
+      {"nombre": "Alfajor de manjar", "categoria": "Dulces", "duracion": "varios_dias"},
+      {"nombre": "Galletas de avena", "categoria": "Galletas", "duracion": "varios_dias"},
+      {"nombre": "Pan de molde envasado", "categoria": "Pan envasado", "duracion": "varios_dias"},
+      {"nombre": "Brazo de reina", "categoria": "Tortas", "duracion": "varios_dias"}
+    ],
+    "frutas_verduras": [
+      {"nombre": "Lechuga escarola", "categoria": "Hojas", "duracion": "un_dia"},
+      {"nombre": "Cilantro", "categoria": "Hierbas", "duracion": "un_dia"},
+      {"nombre": "Frambuesa", "categoria": "Berries", "duracion": "un_dia"},
+      {"nombre": "Frutilla", "categoria": "Berries", "duracion": "un_dia"},
+      {"nombre": "Choclo", "categoria": "Verduras", "duracion": "un_dia"},
+      {"nombre": "Ensalada surtida en bandeja", "categoria": "Preparados", "duracion": "un_dia"},
+      {"nombre": "Papa", "categoria": "Tubérculos", "duracion": "varios_dias"},
+      {"nombre": "Cebolla", "categoria": "Verduras", "duracion": "varios_dias"},
+      {"nombre": "Manzana roja", "categoria": "Frutas", "duracion": "varios_dias"},
+      {"nombre": "Naranja", "categoria": "Cítricos", "duracion": "varios_dias"},
+      {"nombre": "Zapallo camote", "categoria": "Verduras", "duracion": "varios_dias"},
+      {"nombre": "Ajo", "categoria": "Verduras", "duracion": "varios_dias"}
+    ],
+    "comida_preparada": [
+      {"nombre": "Empanada de pino", "categoria": "Empanadas", "duracion": "un_dia"},
+      {"nombre": "Completo italiano", "categoria": "Sándwiches", "duracion": "un_dia"},
+      {"nombre": "Sándwich ave palta", "categoria": "Sándwiches", "duracion": "un_dia"},
+      {"nombre": "Ensalada César", "categoria": "Ensaladas", "duracion": "un_dia"},
+      {"nombre": "Cazuela de vacuno", "categoria": "Platos del día", "duracion": "un_dia"},
+      {"nombre": "Sopaipilla", "categoria": "Frituras", "duracion": "un_dia"},
+      {"nombre": "Café en grano 250 g", "categoria": "Abarrotes", "duracion": "varios_dias"},
+      {"nombre": "Bebida en lata 350 ml", "categoria": "Bebidas", "duracion": "varios_dias"},
+      {"nombre": "Agua mineral 500 ml", "categoria": "Bebidas", "duracion": "varios_dias"},
+      {"nombre": "Papas fritas en bolsa", "categoria": "Snacks", "duracion": "varios_dias"},
+      {"nombre": "Barra de cereal", "categoria": "Snacks", "duracion": "varios_dias"},
+      {"nombre": "Lasaña congelada", "categoria": "Congelados", "duracion": "varios_dias"}
+    ],
+    "carniceria": [
+      {"nombre": "Carne molida", "categoria": "Vacuno", "duracion": "un_dia"},
+      {"nombre": "Pollo trozado", "categoria": "Aves", "duracion": "un_dia"},
+      {"nombre": "Hamburguesa casera", "categoria": "Elaborados", "duracion": "un_dia"},
+      {"nombre": "Pescado fresco merluza", "categoria": "Pescados", "duracion": "un_dia"},
+      {"nombre": "Brocheta de vacuno", "categoria": "Elaborados", "duracion": "un_dia"},
+      {"nombre": "Filete de pechuga", "categoria": "Aves", "duracion": "un_dia"},
+      {"nombre": "Longaniza", "categoria": "Embutidos", "duracion": "varios_dias"},
+      {"nombre": "Salame", "categoria": "Embutidos", "duracion": "varios_dias"},
+      {"nombre": "Lomo vetado al vacío", "categoria": "Vacuno envasado", "duracion": "varios_dias"},
+      {"nombre": "Costillar ahumado", "categoria": "Cerdo", "duracion": "varios_dias"},
+      {"nombre": "Jamón acaramelado", "categoria": "Fiambres", "duracion": "varios_dias"},
+      {"nombre": "Charqui", "categoria": "Secos", "duracion": "varios_dias"}
+    ],
+    "flores": [
+      {"nombre": "Ramo de rosas", "categoria": "Ramos", "duracion": "un_dia"},
+      {"nombre": "Bouquet de novia", "categoria": "Ramos", "duracion": "un_dia"},
+      {"nombre": "Corona fúnebre", "categoria": "Arreglos", "duracion": "un_dia"},
+      {"nombre": "Arreglo de mesa con flores frescas", "categoria": "Arreglos", "duracion": "un_dia"},
+      {"nombre": "Ramo de tulipanes", "categoria": "Ramos", "duracion": "un_dia"},
+      {"nombre": "Ramo surtido de temporada", "categoria": "Ramos", "duracion": "un_dia"},
+      {"nombre": "Orquídea en macetero", "categoria": "Plantas", "duracion": "varios_dias"},
+      {"nombre": "Suculenta", "categoria": "Plantas", "duracion": "varios_dias"},
+      {"nombre": "Cactus", "categoria": "Plantas", "duracion": "varios_dias"},
+      {"nombre": "Flores secas", "categoria": "Arreglos secos", "duracion": "varios_dias"},
+      {"nombre": "Tierra de hoja 10 L", "categoria": "Insumos", "duracion": "varios_dias"},
+      {"nombre": "Macetero de greda", "categoria": "Insumos", "duracion": "varios_dias"}
+    ]
+  }
+}

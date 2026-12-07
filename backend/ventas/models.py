@@ -43,6 +43,10 @@ class ArchivoVentas(models.Model):
     veredicto = models.CharField(max_length=30, choices=Veredicto.choices, blank=True)
     # Resumen, motivos, observaciones y problemas con su conteo y un ejemplo (RF-013 a RF-015).
     revision = models.JSONField(null=True, blank=True)
+    # Quién propuso la asignación: la IA o las reglas; vacío en los archivos de antes (spec 005, D7).
+    origen_propuesta = models.CharField(max_length=6, blank=True)
+    # Columnas que parecen datos de personas: no se mandaron ni se propusieron (RF-007).
+    columnas_excluidas = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["-subido", "-id"]
@@ -92,6 +96,9 @@ class Producto(models.Model):
     nombre = models.CharField(max_length=200)
     categoria = models.CharField(max_length=200, blank=True)
     duracion = models.CharField(max_length=12, choices=Duracion.choices, default=Duracion.UN_DIA)
+    # De dónde salió la duración: la IA, la regla de «1 día» o la persona que la cambió (spec 005,
+    # RF-012).
+    duracion_origen = models.CharField(max_length=7, default="regla")
     # Falso = propuesta (RF-018).
     confirmado = models.BooleanField(default=False)
     # Falso = «ya no se vende».
