@@ -9,4 +9,5 @@ urlpatterns = [
     path("ventas/archivos/<int:id>/revision", views.RevisionVista.as_view()),
     path("ventas/archivos/<int:id>/problemas/<slug:codigo>.csv", views.ProblemasCsvVista.as_view()),
     path("ventas/plantilla.csv", views.PlantillaVista.as_view()),
+    path("ventas/historia.csv", views.HistoriaCsvVista.as_view()),
 ]

@@ -1,4 +1,5 @@
-"""Archivo de historia: subir, ver, revisar, descargar problemas y plantilla (contracts/api.md).
+"""Archivo de historia: subir, ver, revisar, descargar problemas, la plantilla y la historia
+(contracts/api.md).
 
 La lectura y la revisión son módulos puros (`lectura`, `columnas`, `revision`); aquí solo se
 guarda y se responde.
@@ -12,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from justo.api import Conflicto, ErrorApi, NoExiste, buscar, empresa_de
-from justo.descargas import respuesta_csv
+from justo.descargas import numero_exacto, respuesta_csv
 from ventas import columnas as col
 from ventas.historia import descartar_historia, hay_productos_confirmados
 from ventas.lectura import ErrorLectura, LIMITE_BYTES, leer
@@ -297,3 +298,26 @@ class PlantillaVista(APIView):
             ["26-06-2024", "Providencia", "Hallulla (ejemplo)", "Pan", 120.0],
         ]
         return respuesta_csv("plantilla_ventas.csv", list(col.PLANTILLA), filas)
+
+
+COLUMNAS_HISTORIA = ["fecha", "local", "producto", "categoria", "cantidad", "origen"]  # D15
+
+
+class HistoriaCsvVista(APIView):
+    """`GET /api/ventas/historia.csv` (RF-045): toda la historia de ventas de la empresa, con las
+    ventas de los cierres. La cantidad va con todos sus decimales, como se guardó, así el archivo
+    se puede volver a subir sin perder nada."""
+
+    def get(self, request):
+        empresa = empresa_de(request)
+        ventas = (
+            Venta.objects.filter(empresa=empresa)
+            .select_related("local", "producto")
+            .order_by("fecha", "local__nombre", "producto__nombre")
+        )
+        filas = (
+            [v.fecha.isoformat(), v.local.nombre, v.producto.nombre, v.producto.categoria,
+             numero_exacto(v.cantidad), v.origen]
+            for v in ventas
+        )
+        return respuesta_csv("historia_ventas.csv", COLUMNAS_HISTORIA, filas)

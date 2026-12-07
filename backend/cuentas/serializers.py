@@ -28,5 +28,9 @@ class SesionSerializer(serializers.Serializer):
     contrasena = serializers.CharField(trim_whitespace=False)
 
 
+class BorrarSerializer(serializers.Serializer):
+    contrasena = serializers.CharField(trim_whitespace=False)
+
+
 def datos_usuario(usuario):
     return {"nombre": usuario.nombre, "correo": usuario.correo}

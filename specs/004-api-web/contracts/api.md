@@ -51,8 +51,11 @@ Las pantallas de Figma (`Pronóstico Justo/src/App.tsx`) están entre paréntesi
 
 ### `POST /api/cuenta/borrar` `{"contrasena"}`
 
-- `204`: se borran la cuenta, la empresa y todo lo suyo, y se cierra la sesión (RF-046).
-- `400 {"error": "credenciales"}`.
+- `204`: se borran la cuenta, la empresa y todo lo suyo, y se cierran sus sesiones en todos los
+  dispositivos (RF-046). Los originales que queden en disco se borran al confirmar el borrado.
+  Una corrida en curso termina sin guardar nada.
+- `400 {"error": "credenciales", "mensaje": "La contraseña no coincide: no se borró nada."}`;
+  `400` sin `contrasena`.
 
 ---
 
@@ -437,7 +440,8 @@ Lo que deduce la app, sin guardar (RF-035 a RF-037).
   - Con `"no_abrio": true` no se pide nada más: `archivo`, `produjo_lo_aprobado` y
     `correcciones` se ignoran.
   - `400` si falta el archivo o la respuesta, o si una corrección no es de un local y producto
-    de ese día; `409 archivo_no_sirve` si el archivo no es el del día que se cierra.
+    de ese día; `404 no_existe` si el archivo no existe o es de otra empresa (RF-047);
+    `409 archivo_no_sirve` si el archivo no es el del día que se cierra.
 - **`200`**:
   ```json
   {"fecha": "2024-06-26",
@@ -509,7 +513,14 @@ vuelve a calcular nada.
 
 ### `GET /api/ventas/historia.csv`
 
-La historia de ventas de la empresa en el formato de D15: `fecha;local;producto;categoria;cantidad;origen` (RF-045).
+La historia de ventas de la empresa en el formato de D15: `fecha;local;producto;categoria;cantidad;origen` (RF-045),
+con el nombre `historia_ventas.csv`.
+
+- Una línea por venta guardada (ya sumada por día), con las de los cierres; ordenadas por fecha,
+  local y producto.
+- `fecha` en `AAAA-MM-DD`. `cantidad` con todos sus decimales y coma decimal, sin redondear
+  («1,3599999999999999»): el archivo se puede volver a subir como historia y da las mismas
+  ventas. `origen`: `archivo`, `cierre`, `cero_cierre` o `no_abrio` (data-model, Venta).
 
 ### `GET /api/ventas/archivos`
 

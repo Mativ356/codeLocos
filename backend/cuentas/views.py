@@ -1,5 +1,6 @@
 """Registro, sesión y cuenta (contracts/api.md, «Cuenta»)."""
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import SESSION_KEY, authenticate, login, logout
+from django.contrib.sessions.models import Session
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError, transaction
 from rest_framework import status
@@ -8,11 +9,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from cuentas.models import Usuario
-from cuentas.serializers import RegistroSerializer, SesionSerializer, datos_usuario
+from cuentas.serializers import BorrarSerializer, RegistroSerializer, SesionSerializer, datos_usuario
 from justo.api import Conflicto, ErrorApi, SesionConCsrf
 
 MENSAJE_CORREO_EXISTE = "Ya hay una cuenta con este correo."
 MENSAJE_CREDENCIALES = "El correo o la contraseña no coinciden."
+MENSAJE_CONTRASENA = "La contraseña no coincide: no se borró nada."
 
 
 def siguiente_paso(usuario) -> str:
@@ -81,3 +83,32 @@ class CuentaVista(APIView):
 
     def get(self, request):
         return Response(datos_usuario(request.user))
+
+
+def borrar_sesiones(usuario):
+    """Las sesiones abiertas en otros dispositivos guardan el `id` de la cuenta: se borran también.
+    Las sesiones van en la base y se leen una por una, que basta para el tamaño de esta app."""
+    for sesion in Session.objects.all():
+        if sesion.get_decoded().get(SESSION_KEY) == str(usuario.pk):
+            sesion.delete()
+
+
+class BorrarCuentaVista(APIView):
+    """`POST /api/cuenta/borrar` (RF-046): con la contraseña, borra la cuenta, la empresa y todo
+    lo suyo en cascada, y cierra la sesión.
+
+    - Los originales que queden en disco se borran con la señal de `ventas.signals`.
+    - Una corrida en curso no guarda nada: al terminar ya no existe (`jornadas.motor.correr`).
+    """
+
+    def post(self, request):
+        entrada = BorrarSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        usuario = request.user
+        if not usuario.check_password(entrada.validated_data["contrasena"]):
+            raise ErrorApi("credenciales", MENSAJE_CONTRASENA)
+        with transaction.atomic():
+            borrar_sesiones(usuario)
+            usuario.delete()
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)

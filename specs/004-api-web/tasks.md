@@ -757,11 +757,11 @@ a RF-047).
 **Independent Test**: con dos cuentas, ninguna ve nada de la otra; al borrar una no queda nada
 suyo.
 
-- [ ] T054 [H] `GET /api/ventas/historia.csv`, con la codificación de D15 y las columnas de la
+- [x] T054 [H] `GET /api/ventas/historia.csv`, con la codificación de D15 y las columnas de la
   historia (RF-045).
-- [ ] T055 [H] `POST /api/cuenta/borrar` (RF-046): confirma la contraseña, borra todo en cascada,
+- [x] T055 [H] `POST /api/cuenta/borrar` (RF-046): confirma la contraseña, borra todo en cascada,
   borra los originales que queden en disco y cierra la sesión.
-- [ ] T056 [P] [H] Pruebas de privacidad en `backend/cuentas/tests/test_privacidad.py` (SC-004,
+- [x] T056 [P] [H] Pruebas de privacidad en `backend/cuentas/tests/test_privacidad.py` (SC-004,
   SC-005):
   - **Rutas con `id` de otra empresa**: con dos cuentas con datos, cada ruta del contrato que
     recibe un `id` da el mismo 404 que un `id` que no existe.
@@ -772,6 +772,41 @@ suyo.
   - **Contraseña equivocada**: no borra nada.
   - **Historia** (`historia.csv`): trae las 2.970 ventas de la demo, solo de esa empresa
     (RF-045).
+
+- **Resultado (2026-12-07)**: 268 pruebas OK en 103 s, 17 nuevas en `test_privacidad.py`.
+  - **Rutas**: una prueba recorre todas las rutas registradas y exige que cada una esté revisada.
+    Las 8 que reciben un `id` en la dirección dan, con un `id` de otra empresa, la misma
+    respuesta que con uno que no existe. Se prueba desde una empresa con datos y desde una recién
+    creada, y al menos una de las dos llega a buscar el `id` (`404`). Al final, ninguna fila de
+    ninguna tabla cambió.
+  - **`id` en el cuerpo o en la consulta**: lo mismo con los productos, el local de la serie, el
+    archivo de `deducir`, las correcciones y el local de `PUT /api/empresa`.
+  - **Borrar la cuenta**: todas las filas de todas las tablas, sesiones incluidas, y los archivos
+    en `media/` quedan como antes de crear esa cuenta. La otra empresa queda intacta.
+    - Una corrida en cola o a medio calcular no guarda nada.
+    - Con la contraseña equivocada no se borra nada.
+    - Las pruebas fallan si se quita la señal que borra los originales, o el borrado de
+      sesiones (se probó quitándolos).
+  - **Historia**: las 2.970 ventas de la demo, cada cantidad igual a la guardada, y nada de la otra
+    empresa. Al subir esa descarga a otra cuenta, las ventas quedan idénticas.
+  - **Con el servidor real (`curl`)**:
+    - la descarga trae 2.971 líneas (encabezado y 2.970 ventas);
+    - borrar sin CSRF da `403`, y con la contraseña equivocada da `400`;
+    - al borrar, el original que quedaba en disco se va y las dos sesiones (dos dispositivos)
+      quedan cerradas.
+- **Decisiones al implementar**:
+  - La cantidad de la historia no usa `exportar.celda`, que deja 1 decimal: va con todos sus
+    decimales (`Decimal(repr(x))`, sin notación exponencial) y coma decimal. La descarga se puede
+    volver a subir sin perder nada (principio IV).
+  - El original en disco se borra con una señal `post_delete` de `ArchivoVentas`, después de
+    confirmar la transacción (`ventas/signals.py`). Django no borra el archivo de un `FileField`;
+    así sirve para cualquier borrado, también en cascada, y si la transacción se deshace el
+    original sigue en su lugar.
+  - Al borrar la cuenta se borran todas sus sesiones, no solo la del dispositivo que borra: las
+    sesiones guardan el `id` de la cuenta. Se leen una por una, lo que basta para esta app.
+  - `deducir` con el archivo de otra empresa da `404 no_existe`, como uno que no existe
+    (RF-047); `409 archivo_no_sirve` es solo para un archivo propio que no sirve (contrato).
+  - `GET /api/ventas/archivos` (la lista) ya estaba desde la Fase 4.
 
 ---
 
