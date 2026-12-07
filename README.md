@@ -85,7 +85,7 @@ Reproducido el 6 de diciembre de 2026 con pandas 3.0.5, numpy 2.5.3, scikit-lear
 
 Usamos GitHub Spec Kit 1.0.8 con Claude Code. Cada etapa tiene su commit:
 
-1. **Constitución** (`.specify/memory/constitution.md`): 8 principios. Va en la versión 3.0.1;
+1. **Constitución** (`.specify/memory/constitution.md`): 8 principios. Va en la versión 4.0.0;
    el registro de enmiendas explica cada cambio.
 2. **Especificación inversa** (`specs/001-motor-pronostico-existente/`): el motor del notebook se
    construyó antes de la especificación, así que documentamos lo que hace (38 reglas observadas,

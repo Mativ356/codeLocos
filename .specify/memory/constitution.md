@@ -1,18 +1,17 @@
 <!--
 Sync Impact Report
-- Versión: 3.0.0 → 3.0.1 (PARCHE)
-- Motivo del salto: precisión del principio II sin cambio de intención. La regla sigue siendo «solo
-  lo que se sabía la noche anterior»; la enumeración ahora incluye todo lo que el motor usa: lo
-  registrado hasta d−1 (ventas y stock por hora), los datos fijos del producto (categoría), el
-  calendario (día de la semana de d) y lo planificado para d. El calendario se agregó a pedido
-  del equipo durante esta enmienda (RO-022).
-- Principios modificados: II. Sin mirar el futuro (mismo título; precisión). Se conserva la frase
-  sobre validación.
+- Versión: 3.0.1 → 4.0.0 (MAYOR)
+- Motivo del salto: el principio VIII se redefine. Antes prohibía todo dato personal; ahora los
+  datos de ventas siguen sin datos de personas, pero la cuenta puede guardar lo mínimo para entrar
+  (nombre, correo y contraseña con hash) y el archivo original, que puede traer datos de clientes,
+  se procesa y se borra sin guardarlos. Cambia lo que el principio prohíbe, como la 3.0.0 con el
+  principio II, que también fue MAYOR.
+- Principios modificados: VIII. Datos con respeto (mismo título; redefinido).
 - Secciones añadidas: ninguna (nueva entrada en «Registro de enmiendas»)
 - Secciones eliminadas: ninguna
-- Origen: hallazgo C4 de la spec 002 (spec 001, RO-015, RO-016 y RO-022)
-- Artefactos que revisar: specs/002 (spec.md RN-001 y caso «ya hay datos del día d»; plan.md,
-  fila del principio II)
+- Origen: servilleta 004, decisión 1 (aprobada por el equipo el 2026-12-07)
+- Artefactos que revisar: specs/002 (RN-011) y specs/003 (RN-004) siguen válidas: hablan de los
+  datos de ventas, que siguen sin datos de personas. specs/004 aplica la nueva redacción.
 - TODO diferidos: ninguno
 -->
 
@@ -54,8 +53,12 @@ No se construye nada que no esté en la Especificación. Una idea nueva entra pr
 Especificación o no entra.
 
 ### VIII. Datos con respeto
-Sin datos personales. Los datos de terceros se usan con su licencia y se citan. Ningún
-secreto (claves, contraseñas, credenciales) queda en el código.
+Los datos de ventas no llevan datos de personas. La cuenta guarda solo lo mínimo para entrar
+(nombre, correo y contraseña con hash) y la persona la puede borrar con todos sus datos. El
+archivo original que sube un negocio, que puede traer datos de sus clientes, se procesa y se
+borra: solo se guardan las columnas que la persona confirma. Los datos de una empresa solo los
+ve su dueño y no se usan para otra. Los datos de terceros se usan con su licencia y se citan.
+Ningún secreto (claves, contraseñas, credenciales) queda en el código.
 
 ## Alcance y contexto
 
@@ -86,5 +89,9 @@ principio, MENOR si agrega uno o amplía su alcance, PARCHE si solo aclara redac
 - 3.0.1 (2026-12-06): precisión del principio II sin cambio de intención; la lista de lo que se
   sabía la noche anterior incluye el stock por hora hasta d−1, la categoría del producto y el día
   de la semana de d. Motivo: hallazgo C4 de la spec 002 (spec 001, RO-015, RO-016 y RO-022).
+- 4.0.0 (2026-12-07): principio VIII redefinido; los datos de ventas siguen sin datos de
+  personas, la cuenta guarda solo nombre, correo y contraseña con hash y se puede borrar, y el
+  archivo original se procesa y se borra. Motivo: la app web necesita cuentas (servilleta 004,
+  decisión 1).
 
-**Version**: 3.0.1 | **Ratified**: 2026-12-06 | **Last Amended**: 2026-12-06
+**Version**: 4.0.0 | **Ratified**: 2026-12-06 | **Last Amended**: 2026-12-07
