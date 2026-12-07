@@ -5,15 +5,18 @@ tabla larga (una fila por local, producto y día) y repite la secuencia de `clie
 más el diagnóstico de la celda 42 del notebook. Las decisiones están en
 specs/003-motor-generico/research.md (D1 a D10).
 """
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
+from datetime import date
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 
-from .cliente_a import Corrida
-from .nucleo import (CAL, CLAVES_ESCENARIO, EVA, clasificar_demanda, combinar, corregir_quiebres,
-                     elegir_por_tipo, marcar_por_encargo, pronosticar_todos)
+from . import tabla
+from .cliente_a import Corrida, cantidades
+from .nucleo import (CAL, CLAVES_ESCENARIO, EVA, HISTORIA_MIN, clasificar_demanda, combinar,
+                     corregir_quiebres, elegir_por_tipo, marcar_por_encargo, pronosticar_todos)
 
 DIAS_MINIMOS = 14          # menos que esto: la historia no alcanza (research D4)
 DIAS_MOTOR = 90            # desde aquí, motor completo: la configuración que midió el notebook (D4)
@@ -288,3 +291,128 @@ def correr_motor(m: Matrices) -> Motor:
                       clase_final, eleccion_final, encargo_final, pron_final, F_final, F_sel,
                       real_bt[:, sel], valido_bt[:, sel], extras, m.dia_semana, categoria)
     return Motor(corrida, pron, real_bt, valido_bt, INICIO_CAL, INICIO_EVA)
+
+
+# ---------------------------------------------------------------------------------------------
+# Sugerencia de mañana (spec 002 aplicada a la columna de mañana)
+# ---------------------------------------------------------------------------------------------
+
+ORIGENES = ('motor', 'método del dueño', 'historia insuficiente', 'sin sugerencia')
+
+
+@dataclass
+class Resultado:
+    """data-model.md, «Resultado»."""
+    franja: str                          # 'no alcanza', 'metodo del dueno' o 'motor'
+    dias_historia: int                   # medido
+    semanas_faltantes: int               # medido
+    manana: date
+    escenario: str                       # supuesto
+    quiebres_corregidos: bool
+    ceros_asumidos: int                  # medido
+    supuestos: list
+    avisos: list
+    filas: list                          # una por local y producto: Local + las 9 columnas de la spec 002
+    conteo: dict                         # medido: filas por origen
+    diagnostico: Optional[dict] = None   # medido; solo en la franja motor
+    series: list = field(default_factory=list)
+
+
+def resultados_serie(m: Matrices, eleccion, pronostico, cantidad_motor, por_encargo, dias_historia,
+                     quiebre, problemas) -> list:
+    """Un `tabla.ResultadoSerie` por serie, para la columna de mañana. Lo que haría el dueño es la
+    venta de hace una semana; queda vacío si el producto aún no se vendía (research D8)."""
+    D = m.D
+    dueno = m.venta[:, D - 7]
+    sin_dueno = m.primera_venta > D - 7
+    productos, categorias = m.series['producto'].tolist(), m.series['categoria'].tolist()
+    return [tabla.ResultadoSerie(producto=productos[i], categoria=categorias[i], eleccion=str(eleccion[i]),
+                                 pronostico=float(pronostico[i]), cantidad_motor=float(cantidad_motor[i]),
+                                 venta_dueno=None if sin_dueno[i] else float(dueno[i]),
+                                 quiebre_ref=bool(quiebre[i]), dias_historia=int(dias_historia[i]),
+                                 por_encargo=bool(por_encargo[i]), problemas=int(problemas[i]))
+            for i in range(len(m.series))]
+
+
+def problemas_descuento(m: Matrices) -> np.ndarray:
+    """Días con descuento anómalo antes de mañana (celda 13 del notebook), por serie."""
+    if m.descuento is None:
+        return np.zeros(len(m.series), int)
+    d = m.descuento[:, :m.D]
+    return ((d > 1) | (d == 0)).sum(1)
+
+
+def por_local(m: Matrices, resultados: list, escenario: str) -> list:
+    """`tabla.armar_filas` para cada local, con `Local` como primera columna."""
+    locales = m.series['local'].tolist()
+    filas = []
+    for local in dict.fromkeys(locales):                     # en el orden de las series
+        del_local = [r for r, l in zip(resultados, locales) if l == local]
+        for fila in tabla.armar_filas(del_local, escenario):
+            filas.append({'Local': local, **fila})
+    return filas
+
+
+def filas_manana(motor: Motor, m: Matrices, escenario: str) -> list:
+    """Fila de mañana de cada local y producto con las reglas RN-002 a RN-010 de la spec 002."""
+    c, D = motor.corrida, m.D
+    q = cantidades(c, escenario)                                      # celda 46 del notebook
+    resultados = resultados_serie(m, eleccion=c.eleccion_final, pronostico=c.F_final[:, 0],
+                                  cantidad_motor=q[:, 0], por_encargo=c.encargo_final,
+                                  dias_historia=D - m.primera_venta, quiebre=~c.ok[:, D - 7],
+                                  problemas=problemas_descuento(m))
+    return por_local(m, resultados, escenario)
+
+
+def filas_dueno(m: Matrices, escenario: str) -> list:
+    """Franja de 14 a 89 días (research D7): origen «método del dueño» para todo, con su texto propio.
+
+    Las filas salen de `tabla.armar_filas` (origen, sugerida, problema de datos y orden de RN-010);
+    solo la explicación se rehace con `TEXTO_POCA_HISTORIA` y los mismos tres avisos de cada serie.
+    """
+    n, D = len(m.series), m.D
+    quiebre = ~m.dia_completo[:, D - 7] if m.con_stock else np.zeros(n, bool)
+    resultados = resultados_serie(m, eleccion=np.full(n, 'dueno'), pronostico=np.zeros(n),
+                                  cantidad_motor=np.zeros(n), por_encargo=np.zeros(n, bool),
+                                  dias_historia=np.full(n, HISTORIA_MIN), quiebre=quiebre,
+                                  problemas=problemas_descuento(m))
+    filas = por_local(m, resultados, escenario)
+    por_clave = {(l, r.producto): r for l, r in zip(m.series['local'].tolist(), resultados)}
+    for f in filas:
+        r = por_clave[(f['Local'], f['Producto'])]
+        f['Explicación'] = tabla.agregar_avisos(TEXTO_POCA_HISTORIA, sin_dueno=r.venta_dueno is None,
+                                                problema=r.problemas > 0, quiebre=r.quiebre_ref)
+    return filas
+
+
+def contar(filas: list) -> dict:
+    conteo = dict.fromkeys(ORIGENES, 0)
+    for f in filas:
+        conteo[f['Origen de la sugerencia']] += 1
+    return conteo
+
+
+def sugerir(tabla_ventas: pd.DataFrame, escenario: str, manana: Optional[pd.DataFrame] = None) -> Resultado:
+    """Sugerencia para el día siguiente a la última fecha de la tabla (contracts/modulo.md)."""
+    validar(tabla_ventas, escenario)
+    m = armar_matrices(tabla_ventas, manana)
+    D = m.D
+    supuestos = [f'Escenario de costos: {CLAVES_ESCENARIO[escenario]}.'] + m.supuestos
+    avisos = list(m.avisos)
+    semanas_faltantes = max(0, math.ceil((DIAS_MOTOR - D) / 7))
+    base = dict(dias_historia=D, semanas_faltantes=semanas_faltantes, manana=m.manana.date(),
+                escenario=escenario, ceros_asumidos=m.ceros_asumidos,
+                supuestos=supuestos, avisos=avisos)
+
+    if D < DIAS_MINIMOS:
+        avisos.append(f'La tabla tiene {D} días de ventas; se necesitan al menos {DIAS_MINIMOS} para sugerir.')
+        return Resultado(franja='no alcanza', quiebres_corregidos=False, filas=[], conteo={}, **base)
+
+    if D < DIAS_MOTOR:
+        filas = filas_dueno(m, escenario)
+        return Resultado(franja='metodo del dueno', quiebres_corregidos=False, filas=filas,
+                         conteo=contar(filas), **base)
+
+    motor = correr_motor(m)
+    filas = filas_manana(motor, m, escenario)
+    return Resultado(franja='motor', quiebres_corregidos=m.con_stock, filas=filas, conteo=contar(filas), **base)

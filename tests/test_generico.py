@@ -4,6 +4,8 @@ Todas usan datos reales de FreshRetailNet. Si falta un archivo de datos, la prue
 salta). La puerta es TestIgualdad: con FreshRetailNet el motor genérico debe dar exactamente lo
 mismo que el cliente A (RN-002, SC-001).
 """
+import copy
+import dataclasses
 import unittest
 import warnings
 from datetime import date
@@ -15,6 +17,7 @@ import pandas as pd
 
 import preparar_ejemplo
 from produccion import cliente_a, generico
+from produccion import tabla as tabla_spec002
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOY = date(2024, 6, 25)
@@ -135,6 +138,122 @@ class TestEntrada(unittest.TestCase):
 
     def test_escenario_desconocido(self):
         self.assertIn('Escenario', self.error(self.tabla, 'pasteleria'))
+
+
+class TestSugerencia(unittest.TestCase):
+    """T013: la sugerencia de mañana con la tabla de una tienda (solo obligatorias más categoría)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tabla = tienda()
+        cls.copia = cls.tabla.copy()
+        cls.r = sin_avisos(generico.sugerir, cls.tabla, 'panaderia')
+
+    def test_manana_franja_y_una_fila_por_producto(self):
+        self.assertEqual(self.r.manana, date(2024, 6, 26))
+        self.assertEqual(self.r.franja, 'motor')
+        self.assertEqual(self.r.dias_historia, 90)
+        self.assertEqual(self.r.semanas_faltantes, 0)
+        self.assertEqual(len(self.r.filas), self.tabla['producto'].nunique())
+        self.assertEqual(sorted(f['Producto'] for f in self.r.filas), sorted(self.tabla['producto'].unique()))
+
+    def test_columnas_en_orden(self):
+        for f in self.r.filas:
+            self.assertEqual(list(f), ['Local'] + tabla_spec002.COLUMNAS)
+
+    def test_origen_y_conteo(self):
+        origenes = [f['Origen de la sugerencia'] for f in self.r.filas]
+        self.assertTrue(set(origenes) <= set(generico.ORIGENES))
+        self.assertEqual(self.r.conteo, {o: origenes.count(o) for o in generico.ORIGENES})
+
+    def test_sin_stock_no_se_corrige_y_se_avisa(self):
+        self.assertFalse(self.r.quiebres_corregidos)
+        self.assertTrue(any('quiebres no se corrigieron' in a for a in self.r.avisos))
+
+    def test_supuestos(self):
+        self.assertTrue(self.r.supuestos[0].startswith('Escenario de costos: Panadería'))
+        columnas = ('fecha', 'local', 'producto', 'categoria', 'cantidad', 'descuento', 'feriado', 'promo')
+        con_plan = tienda(columnas)
+        _, manana = empresa()
+        manana = manana[manana['local'] == con_plan['local'].iat[0]]
+        r = sin_avisos(generico.sugerir, con_plan, 'frutas', manana)
+        self.assertTrue(any('lo entregó el negocio' in s for s in r.supuestos))
+        r = sin_avisos(generico.sugerir, con_plan, 'frutas')
+        self.assertTrue(any('lo trata como desconocido' in s for s in r.supuestos))
+
+    def test_no_cambia_la_tabla(self):
+        pd.testing.assert_frame_equal(self.tabla, self.copia)
+
+    def test_sin_columna_local(self):
+        r = sin_avisos(generico.sugerir, self.tabla.drop(columns='local'), 'panaderia')
+        self.assertEqual({f['Local'] for f in r.filas}, {generico.LOCAL_UNICO})
+        self.assertEqual([{k: v for k, v in f.items() if k != 'Local'} for f in r.filas],
+                         [{k: v for k, v in f.items() if k != 'Local'} for f in self.r.filas])
+
+    def test_sin_fila_es_venta_cero(self):
+        """RN-005: borrar las filas con venta 0 no cambia nada y se cuenta."""
+        t = self.tabla
+        claves = ['local', 'producto']
+        self.assertTrue((t[t['cantidad'] > 0].groupby(claves).size() > 0).all())
+        self.assertEqual(t[t['cantidad'] > 0].groupby(claves).ngroups, t.groupby(claves).ngroups,
+                         'premisa: ninguna serie queda sin filas')
+        con_venta = t[t['cantidad'] > 0]
+        self.assertEqual((con_venta['fecha'].min(), con_venta['fecha'].max()), (t['fecha'].min(), t['fecha'].max()),
+                         'premisa: el primer y el último día siguen en la tabla')
+        primera = con_venta.sort_values('fecha').drop_duplicates(claves).set_index(claves)['categoria']
+        self.assertTrue((t.groupby(claves)['categoria'].nunique() == 1).all() and len(primera) > 0,
+                        'premisa: la categoría de la primera fila no cambia')
+        r = sin_avisos(generico.sugerir, con_venta, 'panaderia')
+        self.assertEqual(r.filas, self.r.filas)
+        self.assertEqual(self.r.ceros_asumidos, 0)
+        self.assertEqual(r.ceros_asumidos, len(t) - len(con_venta))
+        self.assertGreater(r.ceros_asumidos, 0)
+        self.assertTrue(any('sin fila = no se vendió' in s for s in r.supuestos))
+
+
+class TestSinFuturo(unittest.TestCase):
+    """T014 (SC-002, research D3): la columna de mañana no la lee ningún modelo, y no se toca la entrada."""
+
+    @classmethod
+    def setUpClass(cls):
+        columnas = ('fecha', 'local', 'producto', 'categoria', 'cantidad', 'dia_completo', 'fraccion_con_stock',
+                    'descuento', 'feriado', 'promo')
+        _, manana = empresa()
+        t = tienda(columnas)
+        cls.m = generico.armar_matrices(t, manana[manana['local'] == t['local'].iat[0]])
+        cls.antes = copy.deepcopy(cls.m)
+        cls.g1 = sin_avisos(generico.correr_motor, cls.m)
+        cls.g2 = sin_avisos(generico.correr_motor, cls.m)
+        venta = cls.m.venta.copy()
+        venta[:, cls.m.D] = np.random.default_rng(7).uniform(0, 500, len(venta))
+        cls.g3 = sin_avisos(generico.correr_motor, dataclasses.replace(cls.m, venta=venta))
+
+    def test_no_modifica_las_matrices(self):
+        for campo in dataclasses.fields(self.m):
+            a, b = getattr(self.m, campo.name), getattr(self.antes, campo.name)
+            if isinstance(a, np.ndarray):
+                np.testing.assert_array_equal(a, b, err_msg=campo.name)
+            elif isinstance(a, pd.DataFrame):
+                pd.testing.assert_frame_equal(a, b)
+            elif isinstance(a, pd.Index):
+                self.assertTrue(a.equals(b), campo.name)
+            else:
+                self.assertEqual(a, b, campo.name)
+
+    def test_dos_corridas_iguales(self):
+        np.testing.assert_array_equal(self.g1.corrida.F_final, self.g2.corrida.F_final)
+        np.testing.assert_array_equal(self.g1.corrida.problema_descuento, self.g2.corrida.problema_descuento)
+
+    def test_la_venta_de_manana_no_cambia_nada(self):
+        a, b = self.g1.corrida, self.g3.corrida
+        np.testing.assert_array_equal(a.F_final, b.F_final)
+        np.testing.assert_array_equal(a.eleccion_final, b.eleccion_final)
+        np.testing.assert_array_equal(a.encargo_final, b.encargo_final)
+        for escenario in ('frutas', 'panaderia', 'panaderia-recupera'):
+            np.testing.assert_array_equal(cliente_a.cantidades(a, escenario), cliente_a.cantidades(b, escenario))
+
+    def test_ningun_pronostico_vacio(self):
+        self.assertFalse(np.isnan(self.g1.corrida.F_final).any())
 
 
 if __name__ == '__main__':

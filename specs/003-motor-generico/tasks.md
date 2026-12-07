@@ -137,11 +137,11 @@ la última fecha de la tabla, con las reglas de la spec 002.
 **Independent Test**: tabla de una tienda de FreshRetailNet solo con fecha, producto, categoría y
 cantidad → una fila por producto para el 2024-06-26, con las columnas de la spec 002 más `Local`.
 
-- [ ] T010 [US1] En `produccion/generico.py`, agregar la clase `Resultado` (dataclass) con los
+- [x] T010 [US1] En `produccion/generico.py`, agregar la clase `Resultado` (dataclass) con los
   campos de data-model.md, y `sugerir(tabla, escenario, manana=None)`: valida (con el escenario),
   arma las matrices, calcula la franja, `dias_historia` y `semanas_faltantes`
   (`ceil((90 − días) / 7)`, 0 desde 90) y, en la franja `motor`, corre el motor.
-- [ ] T011 [US1] En `produccion/generico.py`, agregar `filas_manana(motor, m, escenario)`: un
+- [x] T011 [US1] En `produccion/generico.py`, agregar `filas_manana(motor, m, escenario)`: un
   `tabla.ResultadoSerie` por serie, igual que `tabla.extraer` pero con la columna de mañana, y
   `tabla.armar_filas` por local, agregando `Local` como primera columna:
   - `cantidad_motor` con `cantidad_a_producir` y la razón crítica del escenario;
@@ -149,10 +149,10 @@ cantidad → una fila por producto para el 2024-06-26, con las columnas de la sp
   - `venta_dueno` vacía si hace una semana el producto aún no se vendía;
   - `quiebre_ref` desde `dia_completo` de hace una semana si viene; si no, falso;
   - `problemas`: días con descuento anómalo antes de mañana, si viene descuento.
-- [ ] T012 [US1] En `sugerir`, llenar `quiebres_corregidos` (verdadero solo si vinieron las
+- [x] T012 [US1] En `sugerir`, llenar `quiebres_corregidos` (verdadero solo si vinieron las
   columnas de stock, RF-011), `escenario`, `ceros_asumidos`, `conteo` (contando las filas por
   origen), `supuestos` y `avisos` según data-model.md (RF-015).
-- [ ] T013 [P] [US1] En `tests/test_generico.py`, clase `TestSugerencia` con la tabla de una
+- [x] T013 [P] [US1] En `tests/test_generico.py`, clase `TestSugerencia` con la tabla de una
   tienda (la primera de la muestra, solo columnas obligatorias más categoría):
   - mañana = 2024-06-26, franja `motor` y una fila por producto;
   - columnas = `Local` + las 9 de la spec 002, en orden;
@@ -172,7 +172,7 @@ cantidad → una fila por producto para el 2024-06-26, con las columnas de la sp
   tiendas, usar el producto como categoría (451 distintas, más de 255) → aviso, la sugerencia se
   entrega igual y `categoria_modelo` es `None`; dejar vacío `dia_completo` en algunas
   filas de una tabla con columnas de stock → aviso de días sin dato de stock.
-- [ ] T014 [P] [US1] En `tests/test_generico.py`, clase `TestSinFuturo` (SC-002, research D3),
+- [x] T014 [P] [US1] En `tests/test_generico.py`, clase `TestSinFuturo` (SC-002, research D3),
   con las matrices de una tienda hasta el 2024-06-25:
   - correr `correr_motor` dos veces **con las mismas `Matrices`**: resultados idénticos y `m` sin
     cambios (no se modifica la entrada);
@@ -181,6 +181,12 @@ cantidad → una fila por producto para el 2024-06-26, con las columnas de la sp
   - ningún pronóstico de mañana es NaN.
 
 **Checkpoint**: US1 funciona sola: una tabla cualquiera da la sugerencia de mañana.
+
+**Resultado (2026-12-07)**: 12 pruebas nuevas OK. `filas_dueno` (T019) quedó escrita aquí porque
+`sugerir` la llama; sus pruebas son las de la fase 5. Una tienda (82 productos, 90 días) tarda
+24,5 s: casi todo es el modelo global, que con menos de 10.000 filas de entrenamiento no usa
+parada temprana y hace las 300 iteraciones. No se cambia (sería cambiar el motor); para la spec 004
+conviene correr el motor en segundo plano.
 
 ---
 
