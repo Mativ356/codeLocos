@@ -147,7 +147,7 @@ ilustrativas (RF-007).
 
 ### `POST /api/ventas/archivos/{id}/vista` `{"asignacion": {...}}`
 
-- `200 {"filas": [{"fila": 2, "fecha_original": "03/04/2024", "fecha": "2024-04-03", "producto": "Hallulla", "cantidad": 132.0, "local": "Providencia", "categoria": null, "problema": null}, ...]}`
+- `200 {"filas": [{"fila": 2, "fecha_original": "03/04/2024", "fecha": "2024-04-03", "producto": "Hallulla", "cantidad": 132.0, "local": "Providencia", "categoria": null, "problema": null}, ...], "etiquetas": {"filas[].cantidad": "medido"}}`
 - Trae las primeras 10 filas leídas con esa asignación (RF-009). `problema` dice si esa línea
   no se usaría.
 
@@ -353,7 +353,8 @@ Cambia la cantidad de una fila (RF-028).
 
 - **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}`. Guarda la cantidad sin aprobar;
   `"cantidad": null` borra lo escrito. Volver a la propuesta no es un cambio y no pide motivo.
-- **`200`**: la fila.
+- **`200`**: la fila, con las mismas claves de `GET /api/produccion` y sus `etiquetas` (sin el
+  prefijo `locales[].filas[].`).
 - **`400`**:
   - la cantidad es negativa;
   - tiene decimales en una empresa que vende en unidades, o más de 1 decimal en una que no;
@@ -369,7 +370,8 @@ Aprueba un producto (RF-029).
 - **Cuerpo**: `{"cantidad": 6, "motivo": "evento"}` es opcional. Sin cantidad se aprueba lo que
   la persona escribió antes o, si no escribió nada, la propuesta.
 - Si era la última fila pendiente, la producción pasa a `aprobada` (RF-030).
-- **`200`**: la fila.
+- **`200`**: la fila, con las mismas claves de `GET /api/produccion` y sus `etiquetas` (sin el
+  prefijo `locales[].filas[].`).
 - **`409 {"error": "necesita_numero"}`**: la fila no tiene propuesta y no se mandó una cantidad.
 
 ### `POST /api/produccion/aprobar`
@@ -530,7 +532,9 @@ Los archivos subidos con su fecha, tipo, veredicto y resumen.
 
 ## Etiquetas
 
-Las etiquetas de cada cifra, por ruta (RN-011). Las fechas y los textos no llevan etiqueta.
+Las etiquetas de cada cifra, por ruta (RN-011). Las fechas y los textos no llevan etiqueta, ni
+los números que no son cifras: los `id`, `orden`, `fila` (el número de fila del archivo) y los
+días de la semana de un local.
 
 | Ruta | Campos | Etiqueta |
 |---|---|---|
@@ -540,7 +544,8 @@ Las etiquetas de cada cifra, por ruta (RN-011). Las fechas y los textos no lleva
 | `GET /api/productos` | `venta_media`, `conteo.*` | medido |
 | `GET /api/diagnostico` | `dias_historia`, `semanas_faltantes`, `diagnostico.*` (mejora, WAPE, `por_tipo`), `conteo.*` | medido |
 | | `costos` | supuesto |
-| `GET /api/produccion` | `columnas["Cantidad sugerida (estimado)"]` | estimado (origen motor) o medido (los demás, spec 002 RN-008) |
+| `POST /api/ventas/archivos/{id}/vista` | `filas[].cantidad` | medido |
+| `GET /api/produccion`, `PATCH`/aprobar una fila | `columnas["Cantidad sugerida (estimado)"]` | estimado (origen motor) o medido (los demás, spec 002 RN-008): la de `etiqueta_sugerida` de su fila |
 | | `columnas["Lo que haría el dueño (medido)"]`, `vendido_semana_pasada`, `lineas_descartadas`, `dias_descartados`, `pestanas.*` | medido |
 | | `propuesta` | la de la sugerida de esa fila; el redondeo, supuesto |
 | | `aprobada` | medido (lo decide la persona) |

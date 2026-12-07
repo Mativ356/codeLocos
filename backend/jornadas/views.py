@@ -278,7 +278,8 @@ def fila_de(request, id):
 
 def respuesta_fila(fila):
     fila.refresh_from_db()
-    return Response(aprobar.datos_fila(fila, bool(fila.produccion.empresa.vende_en_unidades)))
+    datos = aprobar.datos_fila(fila, bool(fila.produccion.empresa.vende_en_unidades))
+    return Response({**datos, "etiquetas": aprobar.ETIQUETAS_FILA})
 
 
 class ProduccionVista(APIView):

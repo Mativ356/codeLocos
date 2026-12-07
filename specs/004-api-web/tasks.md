@@ -812,14 +812,14 @@ suyo.
 
 ## Phase 11: Polish — recorrido completo, tiempos y documentación
 
-- [ ] T057 Prueba del recorrido completo (SC-001) en `backend/jornadas/tests/test_recorrido.py`,
+- [x] T057 Prueba del recorrido completo (SC-001) en `backend/jornadas/tests/test_recorrido.py`,
   solo con la API, en el orden de `quickstart.md`: de registrarse a la producción del 27-06-2024.
   Revisa en cada respuesta que cada campo numérico tenga su etiqueta según la tabla «Etiquetas»
   del contrato (principio VI), y que `GET /api/panel` dé el `paso` esperado en cada etapa.
-- [ ] T058 Medir el tiempo de aprender con la demo (SC-006), con el hilo real y
+- [x] T058 Medir el tiempo de aprender con la demo (SC-006), con el hilo real y
   `TransactionTestCase`: desde
   `confirmar` hasta `listo` en menos de 60 s. Anotar aquí la medición.
-- [ ] T059 [P] `README.md`:
+- [x] T059 [P] `README.md`:
   - **Sección nueva «App web (API)»**, que dice:
     - qué hace;
     - cómo levantarla (`backend/.env`, `migrate`, `runserver`);
@@ -827,10 +827,44 @@ suyo.
     - que el frontend se conecta en la spec 006.
   - **Lista del método SDD**: agregar el paso 6 (spec 004).
   - **Declaración**: agregar Django y DRF a las herramientas.
-- [ ] T060 [P] Marcar 004 como «Hecha» en `specs/README.md` y la spec como «Implementada», con la
+- [x] T060 [P] Marcar 004 como «Hecha» en `specs/README.md` y la spec como «Implementada», con la
   fecha.
-- [ ] T061 Correr las dos suites (`python -m unittest` en la raíz y `python manage.py test` en
+- [x] T061 Correr las dos suites (`python -m unittest` en la raíz y `python manage.py test` en
   `backend/`) y anotar aquí los totales y los tiempos.
+
+- **Resultado (2026-12-07)**:
+  - **T057, recorrido completo** (`test_recorrido.py`), de punta a punta solo con la API, con
+    sesión y CSRF de verdad:
+    - recorre de registrarse a la producción del 27-06-2024 (30 respuestas JSON y la
+      planilla), en el orden de `quickstart.md`;
+    - el panel da el paso esperado en cada etapa, la mejora es 0,2009 y el 280 cambiado a mano
+      «quedó bien» y acertó el cambio.
+  - **Etiquetas**: un revisor genérico exige que cada número de cada respuesta vaya como
+    `{"valor", "etiqueta"}` o esté en el `etiquetas` de esa respuesta, con una de las 4
+    etiquetas. Las etiquetas clave se comparan con la tabla del contrato. Encontró 3 respuestas
+    sin etiquetas completas, ya arregladas:
+    - la vista previa del archivo (`filas[].cantidad`);
+    - la fila suelta de `PATCH` y aprobar una fila;
+    - «Cantidad sugerida (estimado)» en la producción: su etiqueta va en cada fila, en
+      `etiqueta_sugerida`, y ahora `etiquetas` la nombra.
+
+    El revisor tiene sus propias pruebas, y falla si se quita una de esas etiquetas (se probó
+    quitándola).
+  - **T058, tiempo de aprender (SC-006)** (`test_tiempo.py`, `TransactionTestCase` y el hilo
+    real): desde `confirmar` hasta `listo`, **11,6 s** con la máquina sola y 18,2 s con la suite
+    de la raíz corriendo al mismo tiempo. El límite es 60 s.
+  - **T059**: README con la sección «App web (API)», el paso 6 del método SDD, y Django y DRF en
+    las herramientas.
+  - **T060**: 004 «Hecha» en `specs/README.md` y la spec «Implementada (2026-12-07)».
+  - **T061**:
+    - `python -m unittest` en la raíz: **76 OK en 357 s** (SC-007);
+    - `python manage.py test` en `backend/`: **272 OK en 136 s**.
+- **Decisiones al implementar**:
+  - Los números que no son cifras no llevan etiqueta: los `id`, `orden`, `fila` (número de fila
+    del archivo) y los días de la semana de un local (contrato, «Etiquetas»).
+  - En `etiquetas`, el valor puede ser una referencia a la etiqueta de otro campo («la de
+    `etiqueta_sugerida` de su fila», «las mismas de `productos[]`»), cuando la etiqueta cambia
+    fila por fila.
 
 ---
 

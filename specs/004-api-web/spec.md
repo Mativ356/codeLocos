@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Borrador
+**Status**: Implementada (2026-12-07)
 
 **Input**: [Servilleta 004](servilleta.md) de Matías (aprobada el 2026-12-07 con sus 6 decisiones).
 La app web alrededor del motor genérico (spec 003): una API que recorre las rutas 1 y 2 de las

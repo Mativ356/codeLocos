@@ -158,7 +158,7 @@ class VistaPreviaVista(APIView):
         except ErrorLectura as error:
             raise error_lectura(error) from None
         filas = vista_previa(tabla, asignacion, nombres_locales(empresa), timezone.localdate())
-        return Response({"filas": filas})
+        return Response({"filas": filas, "etiquetas": {"filas[].cantidad": "medido"}})
 
 
 def cuerpo_revision(archivo, revision):

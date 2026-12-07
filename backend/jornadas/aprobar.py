@@ -36,6 +36,7 @@ MENSAJE_FALTAN_NUMEROS = "Faltan cantidades: escribe cuánto producir en los pro
 MENSAJE_YA_APROBADA = "El día ya está aprobado."
 
 ETIQUETAS_PRODUCCION = {
+    f"locales[].filas[].columnas.{SUGERIDA}": "la de `etiqueta_sugerida` de su fila",
     f"locales[].filas[].columnas.{DUENO}": "medido",
     "locales[].filas[].vendido_semana_pasada": "medido",
     "locales[].filas[].lineas_descartadas": "medido",
@@ -45,6 +46,12 @@ ETIQUETAS_PRODUCCION = {
     "locales[].filas[].redondeo": "supuesto",
     "pestanas.*": "medido",
     "costos": "supuesto",
+}
+# Las mismas, para la respuesta de una sola fila (`PATCH` y aprobar una fila).
+ETIQUETAS_FILA = {
+    clave.removeprefix("locales[].filas[]."): valor
+    for clave, valor in ETIQUETAS_PRODUCCION.items()
+    if clave.startswith("locales[].filas[].")
 }
 TEXTO_ETIQUETA_SUGERIDA = (
     "La cantidad sugerida es «estimado» si su origen es el motor y «medido» en los demás orígenes "

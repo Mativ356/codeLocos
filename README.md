@@ -57,6 +57,35 @@ python -m unittest              # 76 pruebas, unos 7 minutos
 
 `preparar_ejemplo.py` escribe en `salida/ejemplo/` la empresa de ejemplo (40 tiendas), la tabla de la tienda de la demo y 7 archivos diarios del 26-06-2024 al 02-07-2024 para cerrar el día; esos archivos no se suben. Especificación: [`specs/003-motor-generico/`](specs/003-motor-generico/spec.md).
 
+## App web (API)
+
+`backend/` es la app web por API (Django y Django REST Framework): lo que una persona hace cada día, de punta a punta, usando el motor genérico sin cambiarlo.
+
+1. **Cuenta y empresa:** se registra, define su rubro y sus locales.
+2. **Sus ventas:** sube su historia (CSV o Excel, con formato chileno), elige qué columna es cada dato y recibe un veredicto: aprobado, aprobado con observaciones o rechazado, con las líneas que no se usan y por qué. El archivo original se borra al revisarlo.
+3. **Productos:** dice cuáles duran un día (entran al motor) y cuáles varios.
+4. **Aprender:** el motor corre en segundo plano; la demo aprende en unos 12 segundos.
+5. **¿Me sirve?:** el diagnóstico medido contra repetir la semana pasada (mejora de 20,1 % en la tienda de la demo).
+6. **Producción de mañana:** una fila por producto con la cantidad propuesta. La persona la cambia (con un motivo), aprueba y descarga la planilla.
+7. **Cerrar el día:** sube las ventas del día; la app deduce lo que sobró, si se agotó y quién acertó donde hubo cambio, y vuelve a aprender para el día siguiente.
+8. **Mis datos:** descarga su historia en CSV, sin redondear, o borra su cuenta con todos sus datos. Ninguna cuenta ve datos de otra.
+
+Cada cifra que entrega la API lleva su etiqueta: **medido**, **estimado** o **supuesto** (principio VI). La producción que entrega es igual, fila por fila, a la del motor genérico con la misma tabla.
+
+```bash
+cp backend/.env.example backend/.env    # y poner una clave propia en DJANGO_SECRET_KEY
+cd backend
+python manage.py migrate
+python manage.py runserver              # la API queda en http://127.0.0.1:8000/api/
+python manage.py test                   # las pruebas de la app web (necesitan salida/ejemplo/)
+```
+
+- **Las rutas y sus respuestas** están en el [contrato](specs/004-api-web/contracts/api.md); el recorrido de la demo, paso a paso, en el [quickstart](specs/004-api-web/quickstart.md).
+- **Las pantallas** están diseñadas en Figma; se conectan a esta API en la spec 006.
+- `backend/.env`, la base de datos y los archivos subidos no se suben al repositorio.
+
+Especificación: [`specs/004-api-web/`](specs/004-api-web/spec.md).
+
 ## Qué hace el notebook
 
 1. **Auditar** los datos y avisar los errores, sin corregirlos.
@@ -98,10 +127,15 @@ Usamos GitHub Spec Kit 1.0.8 con Claude Code. Cada etapa tiene su commit:
 5. **Motor genérico** (`specs/003-motor-generico/`): servilleta → spec → plan → tareas → 3 pasadas
    de análisis de consistencia → implementación por fases, con una prueba de igualdad con el
    notebook como puerta.
+6. **App web por API** (`specs/004-api-web/`): servilleta → historias de usuario → spec → plan,
+   contrato y modelo de datos → tareas con análisis de consistencia → implementación en 11 fases,
+   una por historia de usuario. La puerta es una prueba de igualdad: la producción de la API es
+   la del motor genérico, fila por fila. Una prueba recorre la demo completa solo con la API y
+   revisa que cada cifra lleve su etiqueta.
 
 ## Herramientas y declaración
 
-- Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano.
+- Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano. La app web: Django y Django REST Framework, con SQLite.
 - Asistencia de IA: Claude (Anthropic) para investigar, revisar, documentar y escribir código a partir de nuestras especificaciones. Cada especificación la aprobamos nosotros, y el código pasa las pruebas antes de cada commit.
 - Hecho durante el hackathon. Las librerías y los conjuntos de datos son de terceros, con las licencias indicadas arriba.
 
