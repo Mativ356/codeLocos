@@ -307,14 +307,22 @@ mejora menos. La tabla completa está en `docs/mejora-por-tienda.md`. T028: 4 pr
 
 ## Phase 8: Polish
 
-- [ ] T029 Correr `python -m unittest`: pasan las 36 pruebas anteriores y todas las nuevas
+- [x] T029 Correr `python -m unittest`: pasan las 36 pruebas anteriores y todas las nuevas
   (SC-003).
-- [ ] T030 Medir el tiempo de `sugerir` con `tienda_demo.csv` y anotarlo aquí (SC-004).
-- [ ] T031 [P] Agregar al README una sección «Motor genérico» con cómo correr
+- [x] T030 Medir el tiempo de `sugerir` con `tienda_demo.csv` y anotarlo aquí (SC-004).
+- [x] T031 [P] Agregar al README una sección «Motor genérico» con cómo correr
   `preparar_ejemplo.py`, la mejora mínima, mediana y máxima de las 40 tiendas (`medido`), la
   tienda de la demo y el enlace a `docs/mejora-por-tienda.md`.
-- [ ] T032 [P] Marcar la spec 003 como «Hecha» en `specs/README.md`.
-- [ ] T033 Recorrer quickstart.md completo y anotar el resultado.
+- [x] T032 [P] Marcar la spec 003 como «Hecha» en `specs/README.md`.
+- [x] T033 Recorrer quickstart.md completo y anotar el resultado.
+
+**Resultado (2026-12-07)**:
+- T029: `python -m unittest`: 76 pruebas OK (36 anteriores y 40 nuevas) en 435 s.
+- T030: `sugerir` con `tienda_demo.csv` leído desde el CSV: 17,3 s (SC-004: menos de 30 s).
+- T033: quickstart §1 (76 OK), §2 (archivos en `salida/ejemplo/` y `docs/mejora-por-tienda.md`;
+  mínima 8,8 %, mediana 20,1 %, máxima 24,7 %; demo = 768) y §3 (franja `motor`, mañana
+  2024-06-26, 33 filas con `Local` + las 9 columnas, diagnóstico `medido` con mejora 0,201,
+  `quiebres_corregidos` falso con su aviso y el escenario en `supuestos`): todo como se esperaba.
 
 ---
 

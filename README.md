@@ -41,6 +41,22 @@ python generar_tabla.py --tienda 57 --dia 2024-06-26 --escenario panaderia
 - **Salida:** `salida/tabla_<tienda>_<día>.csv` (UTF-8, separador «;» y coma decimal). Se abre en Google Sheets con la configuración regional de Chile.
 - Corre el motor completo, así que tarda cerca de un minuto. El motor es una copia de las funciones del notebook en `produccion/`. La prueba `python -m unittest tests.test_caracterizacion` comprueba que da los mismos resultados que el notebook y que la tabla de un día no cambia si se alteran los datos de ese día en adelante.
 
+## Motor genérico: las ventas de cualquier negocio
+
+`produccion/generico.py` corre el mismo motor, sin cambiar ninguna regla, con una tabla de ventas cualquiera: una fila por día y producto, con `fecha`, `producto` y `cantidad` obligatorias y, si las tiene, `local`, `categoria`, columnas de stock, descuento, feriado y promoción. Para el día siguiente a la última fecha de la tabla entrega la misma tabla de la spec 002, un diagnóstico medido (el error del motor contra repetir la semana pasada, en 4 semanas que la elección del modelo no vio) y la serie de cada producto. Cada supuesto que usa queda declarado; por ejemplo, un día sin fila se toma como venta 0 y se cuenta.
+
+- **Historia:** con menos de 14 días no sugiere; de 14 a 89 días sugiere lo mismo que la semana pasada y dice cuántas semanas faltan; desde 90 días corre el motor completo.
+- **Igual al notebook:** con FreshRetailNet, el pronóstico y la elección de modelo son idénticos a los del notebook en las 2.481 series, y el diagnóstico da los mismos WAPE de la celda 42.
+- **Cada tienda por separado**, sin columnas de stock (como llegaría un negocio): mejora **medida** mínima 8,8 %, mediana 20,1 % y máxima 24,7 % frente a repetir la semana pasada. Es menos que con las 40 tiendas juntas y la corrección de quiebres. La tabla completa está en [`docs/mejora-por-tienda.md`](docs/mejora-por-tienda.md); la demo usa la tienda mediana (768), no la mejor.
+- Una tienda tarda menos de 25 segundos.
+
+```bash
+python preparar_ejemplo.py      # unos 15 minutos: mide las 40 tiendas y escribe salida/ejemplo/
+python -m unittest              # 76 pruebas, unos 7 minutos
+```
+
+`preparar_ejemplo.py` escribe en `salida/ejemplo/` la empresa de ejemplo (40 tiendas), la tabla de la tienda de la demo y 7 archivos diarios del 26-06-2024 al 02-07-2024 para cerrar el día; esos archivos no se suben. Especificación: [`specs/003-motor-generico/`](specs/003-motor-generico/spec.md).
+
 ## Qué hace el notebook
 
 1. **Auditar** los datos y avisar los errores, sin corregirlos.
@@ -79,11 +95,14 @@ Usamos GitHub Spec Kit 1.0.8 con Claude Code. Cada etapa tiene su commit:
    constitución) → implementación.
 4. **Prueba de caracterización:** el motor copiado a `produccion/` reproduce las cifras del
    notebook; si no coinciden, la implementación se detiene.
+5. **Motor genérico** (`specs/003-motor-generico/`): servilleta → spec → plan → tareas → 3 pasadas
+   de análisis de consistencia → implementación por fases, con una prueba de igualdad con el
+   notebook como puerta.
 
 ## Herramientas y declaración
 
 - Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano.
-- Asistencia de IA: Claude (Anthropic) para investigar, revisar y documentar.
+- Asistencia de IA: Claude (Anthropic) para investigar, revisar, documentar y escribir código a partir de nuestras especificaciones. Cada especificación la aprobamos nosotros, y el código pasa las pruebas antes de cada commit.
 - Hecho durante el hackathon. Las librerías y los conjuntos de datos son de terceros, con las licencias indicadas arriba.
 
 ## Citas

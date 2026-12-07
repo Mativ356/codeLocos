@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Draft
+**Status**: Implementada (2026-12-07)
 
 **Input**: [Servilleta 003](servilleta.md) de Matías (aprobada el 2026-12-07). Hoy el motor solo corre con
 FreshRetailNet (cliente A). Se quiere que corra con las ventas de cualquier negocio que produce
