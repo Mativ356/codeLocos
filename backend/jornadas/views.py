@@ -21,7 +21,7 @@ from jornadas.reglas import redondear
 from justo.api import Conflicto, NoExiste, buscar, cifra, empresa_de
 from justo.descargas import respuesta_csv
 from produccion.nucleo import CLAVES_ESCENARIO
-from ventas import columnas as col
+from ia import columnas as ia_columnas
 from ventas.lectura import ErrorLectura
 from ventas.models import ArchivoVentas, Producto, Venta
 from ventas.views import MENSAJE_YA_REVISADO, asignacion_de, error_lectura, leer_archivo, recibir_archivo
@@ -77,6 +77,7 @@ def lista_productos(empresa):
                 "venta_media": cifra(venta_media(p, totales.get(p.id, 0.0), ultima), "medido"),
                 "duracion": p.duracion,
                 "duracion_propuesta": not p.confirmado,
+                "duracion_origen": p.duracion_origen,
                 "se_vende": p.se_vende,
                 # RF-041: los que llegan en un cierre, después de la primera confirmación.
                 "nuevo": hay_confirmados and not p.confirmado,
@@ -153,6 +154,8 @@ class ProductosVista(APIView):
                     raise confirmados_409(de_la_categoria)
 
             cambios = {campo: datos[campo] for campo in ("duracion", "se_vende") if campo in datos}
+            if "duracion" in cambios:
+                cambios["duracion_origen"] = "persona"  # ya no es una propuesta de la IA (spec 005)
             Producto.objects.filter(id__in=[p.id for p in elegidos]).update(**cambios)
         return Response(lista_productos(empresa))
 
@@ -394,11 +397,14 @@ class CierreArchivoVista(APIView):
         contenido, tabla = recibir_archivo(request)
         asignacion = cierre.asignacion_de_la_historia(empresa)
         if cierre.faltan_columnas(asignacion, tabla.columnas):
+            # Sin IA (RF-011), pero sin proponer columnas de personas (RF-007).
+            propuesta = ia_columnas.por_reglas(tabla.columnas, tabla.filas)
             with transaction.atomic():
                 cierre.descartar_sin_usar(empresa)
                 archivo = ArchivoVentas(
                     empresa=empresa, tipo=ArchivoVentas.Tipo.CIERRE, extension=tabla.extension,
-                    columnas=tabla.columnas, asignacion=col.proponer(tabla.columnas),
+                    columnas=tabla.columnas, asignacion=propuesta.asignacion,
+                    origen_propuesta=propuesta.origen, columnas_excluidas=propuesta.excluidas,
                 )
                 archivo.original.save(f"x{tabla.extension}", ContentFile(contenido), save=False)
                 archivo.save()

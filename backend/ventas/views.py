@@ -4,6 +4,8 @@
 La lectura y la revisión son módulos puros (`lectura`, `columnas`, `revision`); aquí solo se
 guarda y se responde.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
@@ -12,6 +14,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ia import columnas as ia_columnas
+from ia import duracion as ia_duracion
+from ia import explicacion as ia_explicacion
 from justo.api import Conflicto, ErrorApi, NoExiste, buscar, empresa_de
 from justo.descargas import numero_exacto, respuesta_csv
 from ventas import columnas as col
@@ -101,7 +106,8 @@ class ArchivosVista(APIView):
         if hay_productos_confirmados(empresa):
             raise Conflicto("productos_confirmados", MENSAJE_CONFIRMADOS)
         contenido, tabla = recibir_archivo(request)
-        propuesta = col.proponer(tabla.columnas)
+        # Antes de la transacción: la IA puede tardar y SQLite bloquea al escribir (D6).
+        propuesta = ia_columnas.proponer(tabla.columnas, tabla.filas)
         with transaction.atomic():
             # El anterior sin confirmar queda reemplazado, con sus ventas y líneas (RF-016).
             descartar_historia(empresa)
@@ -110,7 +116,9 @@ class ArchivosVista(APIView):
                 tipo=ArchivoVentas.Tipo.HISTORIA,
                 extension=tabla.extension,
                 columnas=tabla.columnas,
-                asignacion=propuesta,
+                asignacion=propuesta.asignacion,
+                origen_propuesta=propuesta.origen,
+                columnas_excluidas=propuesta.excluidas,
             )
             archivo.original.save(f"x{tabla.extension}", ContentFile(contenido), save=False)
             archivo.save()
@@ -118,7 +126,10 @@ class ArchivosVista(APIView):
             {
                 "id": archivo.id,
                 "columnas": tabla.columnas,
-                "columnas_propuestas": propuesta,
+                "columnas_propuestas": propuesta.asignacion,
+                "origen_propuesta": propuesta.origen,
+                "columnas_excluidas": propuesta.excluidas,
+                "ia": propuesta.ia,
                 "aviso_datos_personales": AVISO_DATOS_PERSONALES,
             },
             status=status.HTTP_201_CREATED,
@@ -161,7 +172,29 @@ class VistaPreviaVista(APIView):
         return Response({"filas": filas, "etiquetas": {"filas[].cantidad": "medido"}})
 
 
-def cuerpo_revision(archivo, revision):
+def revision_a_dict(revision) -> dict:
+    """Lo que la revisión dice, sin descargas: lo que se explica (spec 005, RF-006)."""
+    return {
+        "veredicto": revision.veredicto,
+        "motivos": revision.motivos,
+        "resumen": revision.resumen,
+        "problemas": revision.problemas,
+        "observaciones": revision.observaciones,
+    }
+
+
+def pedir_a_la_ia(empresa, revision):
+    """`(duraciones, explicacion)`, pedidas a la vez y antes de la transacción (spec 005, D6):
+    la IA puede tardar, y con SQLite esperar dentro de una transacción bloquea a todos."""
+    productos = [{"nombre": nombre, "categoria": datos["categoria"]}
+                 for nombre, datos in sorted(revision.productos.items())] if revision.aprobado else []
+    with ThreadPoolExecutor(max_workers=2) as hilos:
+        duraciones = hilos.submit(ia_duracion.proponer, empresa.rubro, productos)
+        explicacion = hilos.submit(ia_explicacion.explicar, revision_a_dict(revision))
+        return duraciones.result(), explicacion.result()
+
+
+def cuerpo_revision(archivo, revision, explicacion):
     """La respuesta de la revisión; también es lo que se guarda en `archivo.revision`."""
     problemas = []
     for problema in revision.problemas:
@@ -176,6 +209,8 @@ def cuerpo_revision(archivo, revision):
         "resumen": revision.resumen,
         "problemas": problemas,
         "observaciones": revision.observaciones,
+        # Texto, sin etiqueta: las cifras que nombra son las de arriba (spec 005, RN-003).
+        "explicacion": ia_explicacion.publica(explicacion),
         "siguiente": "revisar_productos" if revision.aprobado else "subir_ventas",
     }
 
@@ -196,15 +231,19 @@ class RevisionVista(APIView):
         except ErrorLectura as error:
             raise error_lectura(error) from None
         revision = revisar(tabla, asignacion, nombres_locales(empresa), timezone.localdate())
+        duraciones, explicacion = pedir_a_la_ia(empresa, revision)
         with transaction.atomic():
             if revision.aprobado:
-                guardar_historia(empresa, archivo, revision)
+                guardar_historia(empresa, archivo, revision, duraciones.propuestas)
             archivo.asignacion = asignacion
             # Solo quedan los encabezados asignados (RF-048).
             archivo.columnas = [c for c in tabla.columnas if c in asignacion.values()]
+            archivo.columnas_excluidas = [
+                e for e in archivo.columnas_excluidas if e["columna"] in archivo.columnas
+            ]
             archivo.estado = ArchivoVentas.Estado.REVISADO
             archivo.veredicto = revision.veredicto
-            archivo.revision = cuerpo_revision(archivo, revision)
+            archivo.revision = cuerpo_revision(archivo, revision, explicacion)
             archivo.borrar_original()
             archivo.save()
         cuerpo = dict(archivo.revision)
@@ -212,8 +251,12 @@ class RevisionVista(APIView):
         return Response(cuerpo)
 
 
-def guardar_historia(empresa, archivo, revision):
-    """Guarda productos, ventas sumadas y líneas con problemas de un archivo aprobado (D9)."""
+def guardar_historia(empresa, archivo, revision, duraciones=None):
+    """Guarda productos, ventas sumadas y líneas con problemas de un archivo aprobado (D9).
+
+    `duraciones`: las que propuso la IA (spec 005); el resto queda en «1 día» por la regla.
+    """
+    duraciones = duraciones or {}
     locales = {local.nombre: local for local in empresa.locales.all()}
     productos = Producto.objects.bulk_create(
         [
@@ -222,6 +265,8 @@ def guardar_historia(empresa, archivo, revision):
                 nombre=nombre,
                 categoria=datos["categoria"],
                 primera_fecha=datos["primera_fecha"],
+                duracion=duraciones.get(nombre, Producto.Duracion.UN_DIA),
+                duracion_origen="ia" if nombre in duraciones else "regla",
             )
             for nombre, datos in sorted(revision.productos.items())
         ]
@@ -264,6 +309,8 @@ class ArchivoVista(APIView):
                 "estado": archivo.estado,
                 "columnas": archivo.columnas,
                 "columnas_propuestas": archivo.asignacion,
+                "origen_propuesta": archivo.origen_propuesta or None,
+                "columnas_excluidas": archivo.columnas_excluidas,
                 "original_disponible": bool(archivo.original),
             }
         )
