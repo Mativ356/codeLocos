@@ -81,7 +81,7 @@ python manage.py test                   # las pruebas de la app web (necesitan s
 ```
 
 - **Las rutas y sus respuestas** están en el [contrato](specs/004-api-web/contracts/api.md); el recorrido de la demo, paso a paso, en el [quickstart](specs/004-api-web/quickstart.md).
-- **Las pantallas** están diseñadas en Figma; se conectan a esta API en la spec 006.
+- **Las pantallas** están en `frontend/` y Django las sirve en la misma dirección: ver «La app» más abajo.
 - `backend/.env`, la base de datos y los archivos subidos no se suben al repositorio.
 
 Especificación: [`specs/004-api-web/`](specs/004-api-web/spec.md).
@@ -123,6 +123,24 @@ Nunca el archivo completo, el nombre de la empresa, los locales con sus horarios
 Las tres partes mejoran a las reglas y quedan encendidas. La explicación va sin respaldo porque glm-5.4, que razona, no alcanzó a escribirla en 15 s. Jev quedó fuera: no se usa en la app y solo se le mandaron, al medir, los productos del conjunto ilustrativo. Con la demo, subir tarda 0,04 s (trae los 5 nombres de la plantilla, así que no se pregunta) y revisar unos 3 s; la demo completa gasta unas 500 fichas. El detalle está en [`specs/005-ia-revision/tasks.md`](specs/005-ia-revision/tasks.md).
 
 Especificación: [`specs/005-ia-revision/`](specs/005-ia-revision/spec.md).
+
+### La app: cómo abrirla
+
+`frontend/` son las pantallas del diseño de Figma (React, TypeScript y Tailwind) conectadas a la API: registro, empresa, subir la historia, columnas, veredicto, productos, aprender, producción, cierre del día, resultados y mis datos. **No muestran cifras propias:** cada número sale de la API con su etiqueta (medido, estimado o supuesto). Del diseño se quitaron las funciones que no existen (ingresar con Google, recuperar la contraseña, equipo, configuración, notificaciones) y las cifras de ejemplo.
+
+```bash
+cd frontend
+npm install
+npm run build                           # construye frontend/dist
+cd ../backend
+python manage.py runserver              # la app queda en http://127.0.0.1:8000/
+```
+
+Para la demo, en «Configura tu empresa» el local se llama **768** (como en el archivo), se sube `salida/ejemplo/tienda_demo.csv` y se cierra cada día con `salida/ejemplo/dia_2024-06-26.csv` y los siguientes. Para cambiar las pantallas con recarga automática: `npm run dev` en `frontend/` (puerto 5173, con la API en el 8000).
+
+**Prueba de punta a punta** (`npm run e2e` en `frontend/`, cerca de 1 minuto; la primera vez, `npx playwright install chromium`): construye las pantallas, levanta Django con una base de datos nueva y sin IA, y recorre la demo completa en Chromium: registro, empresa, historia, productos, aprender (mejora medida de 20,1 %), producción del 26-06-2024 con un cambio con motivo, aprobar, cerrar el día, resultados y la producción del 27-06-2024. Otra prueba revisa que no queden las cifras de ejemplo del diseño. Con `JUSTO_CAPTURAS=<carpeta>` guarda una captura de cada pantalla.
+
+Especificación: [`specs/006-frontend/`](specs/006-frontend/spec.md).
 
 ## Qué hace el notebook
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Borrador
+**Status**: Implementada
 
 **Input**: [servilleta.md](servilleta.md), aprobada el 2026-12-07 con sus 6 decisiones.
 
