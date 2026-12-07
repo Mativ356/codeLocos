@@ -15,16 +15,17 @@ Una tabla de ventas por día:
 
 ## Qué entrega
 
-- **Mañana:** el día siguiente a la última fecha con ventas. Por local y producto entrega el pronóstico, la cantidad según costos y el origen (motor, método del dueño, historia insuficiente o por encargo). Usa la tabla de la spec 002.
+- **Mañana:** el día siguiente a la última fecha de la tabla. Por local y producto entrega el pronóstico, la cantidad según costos y el origen (motor, método del dueño, historia insuficiente o sin sugerencia, que es el «por encargo»). Usa la tabla de la spec 002.
 - **Diagnóstico medido:** el error del agente contra repetir la semana pasada. Elige el modelo con 4 semanas y mide en las 4 siguientes.
 - **La serie de cada producto:** su venta y sus pronósticos, para verla en la app.
 
 ## Reglas
 
 - **Historia de la empresa:**
-  - menos de 2 semanas: no sirve;
-  - de 2 a 13 semanas: todo va con el método del dueño, y se dice cuántas semanas faltan;
-  - desde 13 semanas: motor completo.
+  - menos de 14 días: no sirve;
+  - de 14 a 89 días: todo va con el método del dueño, y se dice cuántas semanas faltan;
+  - desde 90 días: motor completo.
+  - *Corregido tras el análisis (2026-12-07): decía 13 semanas (91 días); FreshRetailNet tiene 90 días y nunca habría llegado al motor.*
 - **Historia de cada producto:** sigue la regla de la spec 002. Con menos de 8 semanas es «historia insuficiente». Los días antes de su primera venta no cuentan.
 - **Quiebres:** se corrigen solo si viene la fracción con stock. Con datos del usuario no se corrigen, y se dice.
 - **Sin mirar el futuro:** solo usa lo que se sabía la noche anterior (principio II).
@@ -40,7 +41,7 @@ Una tabla de ventas por día:
 
 - **Empresa de ejemplo:** las 40 tiendas del notebook, pasadas al formato genérico con un script. Su «hoy» es el 25-06-2024.
 - **Tienda de la demo:** se corren las 40 tiendas por separado, se publica la distribución de resultados y la demo usa la tienda mediana, no la mejor.
-- **Cerrar el día:** 7 archivos diarios, del 26-06 al 02-07, sacados de `eval.parquet`. Los archivos generados no se suben al repo.
+- **Cerrar el día:** 7 archivos diarios, del 26-06 al 02-07, sacados de `eval.parquet`. Los CSV generados no se suben al repo; la tabla de la mejora por tienda (`docs/mejora-por-tienda.md`) sí.
 
 ## Fuera de esta spec
 

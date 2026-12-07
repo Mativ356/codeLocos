@@ -15,7 +15,17 @@
 | `feriado` | no | 0 o 1 | |
 | `promo` | no | 0 o 1 | |
 
-- Los quiebres se corrigen solo si vienen `dia_completo` y `fraccion_con_stock`.
+- Los quiebres se corrigen solo si vienen `dia_completo` y `fraccion_con_stock`. Una fila sin
+  dato en esas columnas cuenta como día completo (no se corrige) y se avisa.
+- **Sin fila = venta 0** (RN-005): un local, producto y día que no aparece es un día sin venta y
+  día completo. Se cuenta y se declara como supuesto.
+- `local` y `producto` se usan en su tipo original: los números quedan números (el orden de las
+  series depende de eso).
+- Si la `categoria` de un producto cambia en la tabla, se usa la de su primera fila y se avisa.
+  Una fila sin categoría cuenta como «sin categoría». Con más de 255 categorías (contando «sin
+  categoría»), el modelo global va sin categoría y se avisa; la columna «Categoría» de la
+  sugerencia sigue mostrando la etiqueta.
+- `fecha` puede venir como fecha o como texto `AAAA-MM-DD`; una que no se lee es un error.
 - No lleva datos de personas.
 
 ## Archivos de ejemplo (`salida/ejemplo/`)
@@ -27,6 +37,6 @@ caja o una planilla, para subirlo después a la app.
 |---|---|
 | `empresa_ejemplo.csv` | todas (40 tiendas, hasta el 25-06-2024) |
 | `empresa_ejemplo_manana.csv` | `local`, `producto`, `descuento`, `feriado`, `promo` del 26-06-2024 |
-| `mejora_por_tienda.csv` | `local`, `series`, `wape_agente`, `wape_dueno`, `mejora` (medido) |
+| `mejora_por_tienda.csv` | `local`, `series`, `wape_agente`, `wape_dueno`, `mejora` (medido); también se publica en `docs/mejora-por-tienda.md` |
 | `tienda_demo.csv` | `fecha`, `local`, `producto`, `categoria`, `cantidad` (tienda mediana, hasta el 25-06-2024) |
 | `dia_AAAA-MM-DD.csv` | las mismas de `tienda_demo.csv`, un archivo por día del 26-06 al 02-07 |
