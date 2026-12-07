@@ -201,6 +201,18 @@ class TestSugerencia(unittest.TestCase):
         self.assertEqual(d['evaluacion'][1], HOY)
         self.assertEqual(sum(t['series'] for t in d['por_tipo']), len(self.r.filas))
 
+    def test_series(self):
+        """T023: una serie por producto, cuatro arreglos de 57 y la venta de mañana vacía."""
+        self.assertEqual(len(self.r.series), len(self.r.filas))
+        for s in self.r.series:
+            self.assertEqual([len(s[k]) for k in ('fechas', 'venta', 'agente', 'dueno')], [57] * 4)
+            self.assertEqual((s['fechas'][0], s['fechas'][-1]), (date(2024, 5, 1), date(2024, 6, 26)))
+            self.assertIsNone(s['venta'][-1])
+            self.assertNotIn(None, s['venta'][:-1] + s['agente'] + s['dueno'])
+        # el último punto del dueño es la venta de hace una semana
+        s = self.r.series[0]
+        self.assertEqual(s['dueno'][-1], s['venta'][-8])
+
     def test_no_cambia_la_tabla(self):
         pd.testing.assert_frame_equal(self.tabla, self.copia)
 

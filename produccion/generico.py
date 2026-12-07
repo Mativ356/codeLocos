@@ -423,6 +423,26 @@ def diagnostico(motor: Motor, fechas: pd.DatetimeIndex) -> dict:
     }
 
 
+def lista(x: np.ndarray) -> list:
+    """Arreglo a lista de Python, con None donde no hay dato."""
+    return [None if np.isnan(v) else float(v) for v in x]
+
+
+def series(motor: Motor, m: Matrices) -> list:
+    """Serie de cada local y producto (RF-012, data-model.md): los 56 días de la ventana más mañana,
+    la venta (`medido`, vacía en mañana) y los pronósticos del agente y del dueño (`estimado`)."""
+    c, D, i_cal = motor.corrida, m.D, motor.INICIO_CAL
+    agente = np.hstack([combinar(motor.pron, c.eleccion_final), c.F_final])
+    dueno = np.hstack([motor.pron['dueno'], c.pron_final['dueno']])
+    venta = c.venta[:, i_cal:D + 1]
+    fechas = [f.date() for f in m.fechas[i_cal:D + 1]]
+    locales, productos = m.series['local'].tolist(), m.series['producto'].tolist()
+    return [{'local': locales[i], 'producto': productos[i], 'fechas': fechas,
+             'venta': lista(venta[i]), 'agente': lista(agente[i]), 'dueno': lista(dueno[i]),
+             'etiquetas': {'venta': 'medido', 'agente': 'estimado', 'dueno': 'estimado'}}
+            for i in range(len(productos))]
+
+
 def contar(filas: list) -> dict:
     conteo = dict.fromkeys(ORIGENES, 0)
     for f in filas:
@@ -454,4 +474,4 @@ def sugerir(tabla_ventas: pd.DataFrame, escenario: str, manana: Optional[pd.Data
     motor = correr_motor(m)
     filas = filas_manana(motor, m, escenario)
     return Resultado(franja='motor', quiebres_corregidos=m.con_stock, filas=filas, conteo=contar(filas),
-                     diagnostico=diagnostico(motor, m.fechas), **base)
+                     diagnostico=diagnostico(motor, m.fechas), series=series(motor, m), **base)

@@ -260,12 +260,15 @@ insuficiente» y no «por encargo».
 
 **Independent Test**: para un producto, fechas, venta y pronósticos del mismo largo.
 
-- [ ] T022 [US4] En `produccion/generico.py`, agregar `series(motor, m)`: por local y producto,
+- [x] T022 [US4] En `produccion/generico.py`, agregar `series(motor, m)`: por local y producto,
   los 56 días de la ventana más mañana, la venta (vacía en mañana) y los pronósticos del agente
   (`combinar(motor.pron, eleccion_final)` y `F_final`) y del dueño (`motor.pron['dueno']` y
   `pron_final['dueno']`). Conectarla en `Resultado.series`.
-- [ ] T023 [P] [US4] En `TestSugerencia`, que cada serie tenga los cuatro arreglos del mismo
+- [x] T023 [P] [US4] En `TestSugerencia`, que cada serie tenga los cuatro arreglos del mismo
   largo (57) y que la venta de mañana esté vacía.
+
+**Resultado (2026-12-07)**: OK. Cada serie va del 01-05 al 26-06-2024 (57 puntos), sin vacíos salvo
+la venta de mañana, y el último punto del dueño es la venta de hace una semana.
 
 ---
 
