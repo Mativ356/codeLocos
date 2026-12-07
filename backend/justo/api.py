@@ -11,6 +11,7 @@ from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import exceptions, status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -130,6 +131,21 @@ def buscar(modelo, empresa, id, campo_empresa="empresa", consulta=None):
 def cifra(valor, etiqueta):
     """Una cifra publicada con su etiqueta (RN-011, principio VI)."""
     return {"valor": valor, "etiqueta": etiqueta}
+
+
+class SesionConCsrf(SessionAuthentication):
+    """Exige CSRF también sin sesión, para registrarse e iniciar sesión.
+
+    `SessionAuthentication` de DRF solo revisa CSRF si ya hay sesión; sin esto, otra página podría
+    hacer que el navegador inicie sesión con una cuenta ajena (contrato, «Reglas comunes»).
+    """
+
+    def authenticate(self, request):
+        self.enforce_csrf(request)  # las lecturas (GET) pasan sin token
+        usuario = getattr(request._request, "user", None)
+        if usuario is None or not usuario.is_active:
+            return None
+        return (usuario, None)
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

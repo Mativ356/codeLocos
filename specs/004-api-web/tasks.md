@@ -163,14 +163,14 @@ migración (D4).
 **Independent Test**: registrarse, crear la empresa, cerrar sesión, volver a entrar y llegar al
 panel.
 
-- [ ] T013 [A] `cuentas/views.py`, `cuentas/serializers.py` y `cuentas/urls.py`:
+- [x] T013 [A] `cuentas/views.py`, `cuentas/serializers.py` y `cuentas/urls.py`:
   - **Registro** (RF-001, RF-002): normaliza el correo, valida la contraseña con los validadores
     de Django e inicia la sesión. Si el correo existe, da `409 correo_existe`.
   - **Sesión**:
     - `POST /api/cuenta/sesion` responde con `siguiente` (RF-003);
     - `DELETE /api/cuenta/sesion`.
   - **`GET /api/cuenta`**.
-- [ ] T014 [A] `empresas/views.py`, `serializers.py` y `urls.py`:
+- [x] T014 [A] `empresas/views.py`, `serializers.py` y `urls.py`:
   - **`GET /api/opciones`**: las listas de rubros, modos y motivos.
   - **`GET /api/empresa` y `PUT /api/empresa`**, que crea o actualiza la empresa con sus locales
     (RF-004). Los locales con `id` se actualizan, los sin `id` se crean y los que no vienen se
@@ -184,7 +184,7 @@ panel.
     - sin empresa, `GET` da `409 sin_empresa`;
     - devuelve `costos` con el escenario del rubro, «valor típico de tu rubro» y `supuesto`
       (RF-023).
-- [ ] T015 [A] `empresas/panel.py`:
+- [x] T015 [A] `empresas/panel.py`:
   - `GET /api/panel` con `paso`, `disponible` y `requisitos` (RF-006, RF-007), según el estado
     de la empresa, sus archivos, su corrida y su última producción;
   - el aviso de día incompleto de RN-001 (si la última fecha es hoy en hora de Chile y todavía no
@@ -192,13 +192,13 @@ panel.
   - la etiqueta `supuesto` de `dias_minimos` y `dias_motor`.
 
   En esta fase solo existe el paso `subir_ventas`; los demás se agregan en sus historias.
-- [ ] T016 [P] [A] Pruebas en `backend/cuentas/tests/test_cuenta.py`:
+- [x] T016 [P] [A] Pruebas en `backend/cuentas/tests/test_cuenta.py`:
   - registro, con el correo en mayúsculas y con espacios;
   - correo repetido;
   - contraseñas que no cumplen (corta, solo números, común);
   - iniciar y cerrar sesión, y `siguiente` en los dos casos;
   - después de cerrar sesión, nada privado responde.
-- [ ] T017 [P] [A] Pruebas en `backend/empresas/tests/test_empresa.py`:
+- [x] T017 [P] [A] Pruebas en `backend/empresas/tests/test_empresa.py`:
   - crear y editar la empresa;
   - locales repetidos;
   - horas al revés;
@@ -209,6 +209,18 @@ panel.
   - el aviso de día incompleto, con un reloj fijo.
 
 **Checkpoint**: la Historia A funciona sola.
+
+- **Resultado (2026-12-07)**: 44 pruebas OK en 0,3 s.
+- **Decisiones al implementar**:
+  - El registro y el inicio de sesión también piden CSRF (`SesionConCsrf` en `justo/api.py`).
+    DRF solo lo pide con sesión, y sin esto otra página podría iniciar sesión con una cuenta
+    ajena.
+  - El aviso de día incompleto mira solo los locales que atienden ese día de la semana: un local
+    que no abre ese día no puede dejarlo incompleto.
+  - Cambiar solo días u horas de un local no descarta el archivo aprobado; sí lo descartan
+    agregar, borrar o renombrar un local (RF-005). La lógica vive en `ventas/historia.py`, que
+    también usará el reemplazo de la Historia B.
+  - En `manage.py test` las contraseñas usan un hash rápido; fuera de las pruebas, PBKDF2.
 
 ---
 

@@ -89,6 +89,12 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
 ]
 
+PRUEBAS = len(sys.argv) > 1 and sys.argv[1] == "test"
+if PRUEBAS:
+    # Solo en `manage.py test`: un hash rápido para no esperar el PBKDF2 en cada cuenta de prueba.
+    # Fuera de las pruebas se usa el de Django (PBKDF2, RF-002).
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
 USE_I18N = True
