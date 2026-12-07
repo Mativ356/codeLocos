@@ -5,3 +5,5 @@ openpyxl
 scikit-learn==1.9.1
 matplotlib
 jupyter
+django==6.1.4
+djangorestframework==3.18.3

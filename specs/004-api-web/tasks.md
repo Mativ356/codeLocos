@@ -71,13 +71,14 @@ Las pruebas usan datos reales; los archivos con formato chileno se generan en la
 
 **Purpose**: el esqueleto del backend, sin romper lo que existe.
 
-- [ ] T001 Correr `python -m unittest` en la raíz y anotar aquí cuántas pruebas pasan (se esperan
+- [x] T001 Correr `python -m unittest` en la raíz y anotar aquí cuántas pruebas pasan (se esperan
   76).
-- [ ] T002 Agregar `django==6.1.4` y `djangorestframework==3.18.3` a `requirements.txt` e
+  - **Resultado (2026-12-07)**: 76 pruebas, todas OK, en 747 s.
+- [x] T002 Agregar `django==6.1.4` y `djangorestframework==3.18.3` a `requirements.txt` e
   instalarlas en `.venv` (D2).
-- [ ] T003 Agregar a `.gitignore`: `backend/db.sqlite3`, `backend/db.sqlite3-*` y `backend/media/`
+- [x] T003 Agregar a `.gitignore`: `backend/db.sqlite3`, `backend/db.sqlite3-*` y `backend/media/`
   (`.env` ya está, en cualquier carpeta) (RN-013).
-- [ ] T004 Crear `backend/manage.py` y el proyecto `backend/justo/`:
+- [x] T004 Crear `backend/manage.py` y el proyecto `backend/justo/`:
   - `manage.py`:
     - agrega la raíz del repositorio a `sys.path`, para importar `produccion`;
     - `backend/` no lleva `__init__.py`.
@@ -89,16 +90,19 @@ Las pruebas usan datos reales; los archivos con formato chileno se generan en la
     - SQLite en `backend/db.sqlite3` con `OPTIONS = {"init_command": "PRAGMA
       journal_mode=WAL;", "transaction_mode": "IMMEDIATE"}` (D11);
     - `MEDIA_ROOT = backend/media`;
-    - `AUTH_USER_MODEL = "cuentas.Usuario"`;
+    - `AUTH_USER_MODEL = "cuentas.Usuario"`, que entra con el modelo en T006 (antes de la primera
+      migración, D4), porque `check` falla si apunta a un modelo que no existe;
     - los 3 validadores de contraseña de RF-002;
     - DRF: `SessionAuthentication` y `IsAuthenticated` por defecto, solo JSON;
     - `JUSTO_MOTOR_EN_HILO = True`.
   - `urls.py`: incluye las rutas de cada app bajo `/api/`.
   - `backend/.env.example`: claves sin valores reales.
-- [ ] T005 Crear las apps vacías `cuentas`, `empresas`, `ventas` y `jornadas` en `backend/`, cada
+- [x] T005 Crear las apps vacías `cuentas`, `empresas`, `ventas` y `jornadas` en `backend/`, cada
   una con `tests/__init__.py`, y registrarlas. Comprobar:
   - `python manage.py check` no da errores;
   - `python -m unittest` en la raíz sigue en 76.
+  - **Resultado**: `check` sin errores; la búsqueda de la raíz encuentra 76 pruebas, todas de
+    `tests/`.
 
 ---
 

@@ -12,3 +12,8 @@ __pycache__/
 .venv/
 .env
 .claude/settings.local.json
+
+# Backend: base de datos y archivos subidos (RN-013)
+backend/db.sqlite3
+backend/db.sqlite3-*
+backend/media/
