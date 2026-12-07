@@ -169,7 +169,9 @@ class FilaCierre(models.Model):
     vendido_origen = models.CharField(max_length=12, choices=VendidoOrigen.choices)
     producido_corregido = models.BooleanField(default=False)
     sobro = models.FloatField(null=True, blank=True)
-    estado = models.CharField(max_length=16, choices=Estado.choices)
+    # Vacío si no se sabe lo producido (varios días sin escribirlo, o un producto nuevo): sin eso
+    # RN-009 no da estado, y no se inventa.
+    estado = models.CharField(max_length=16, choices=Estado.choices, blank=True)
     acerto = models.CharField(max_length=16, choices=Acerto.choices, blank=True)
 
     class Meta:

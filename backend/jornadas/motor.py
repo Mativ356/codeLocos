@@ -207,6 +207,7 @@ def descartadas_por_producto(empresa):
         LineaProblema.objects.filter(archivo__empresa=empresa)
         .exclude(archivo__estado=ArchivoVentas.Estado.REEMPLAZADO)
         .exclude(producto="")
+        .exclude(problema=LineaProblema.Problema.OTRA_FECHA)  # de otro día: no se descartó nada
         .values("producto")
         .annotate(lineas=Count("id"), dias=Count("fecha", distinct=True))
     )

@@ -90,13 +90,32 @@ def datos_produccion(produccion):
     return {"id": produccion.id, "fecha": produccion.fecha.isoformat(), "estado": produccion.estado}
 
 
+def datos_ultimo_cierre(empresa):
+    """El último día cerrado y si todavía se puede volver a cerrar (RF-040)."""
+    from jornadas.cierre import dia_que_se_puede_cerrar
+    from jornadas.models import Cierre
+
+    ultimo = Cierre.objects.filter(produccion__empresa=empresa).select_related("produccion").order_by(
+        "-produccion__fecha"
+    ).first()
+    if ultimo is None:
+        return None
+    se_puede = dia_que_se_puede_cerrar(empresa)
+    return {
+        "id": ultimo.id,
+        "fecha": ultimo.produccion.fecha.isoformat(),
+        "no_abrio": ultimo.no_abrio,
+        "se_puede_volver_a_cerrar": bool(se_puede and se_puede[1] and se_puede[0] == ultimo.produccion),
+    }
+
+
 def armar_panel(empresa, ahora=None):
     from jornadas.motor import datos_corrida, marcar_a_medias  # el motor importa sklearn
 
     disponible = {"subir_ventas": True, "produccion": False, "resultados": False, "datos": False}
     avisos = []
     archivo = archivo_vigente(empresa)
-    paso, fecha, corrida, produccion = "subir_ventas", None, None, None
+    paso, fecha, corrida, produccion, ultimo_cierre = "subir_ventas", None, None, None, None
     if archivo is not None and archivo.estado == ArchivoVentas.Estado.SUBIDO:
         if archivo.original:
             paso = "confirmar_columnas"
@@ -110,6 +129,8 @@ def armar_panel(empresa, ahora=None):
             corrida = Corrida.objects.filter(empresa=empresa).first()
             produccion = Produccion.objects.filter(empresa=empresa).first()
             disponible["produccion"] = produccion is not None
+            ultimo_cierre = datos_ultimo_cierre(empresa)
+            disponible["resultados"] = ultimo_cierre is not None
             if corrida is not None and corrida.activa:
                 paso = "aprendiendo"
             elif corrida is not None and corrida.estado == Corrida.Estado.FALLO:
@@ -129,7 +150,7 @@ def armar_panel(empresa, ahora=None):
         "archivo": datos_archivo(archivo),
         "corrida": datos_corrida(corrida),
         "produccion": datos_produccion(produccion),
-        "ultimo_cierre": None,
+        "ultimo_cierre": ultimo_cierre,
         "requisitos": requisitos(empresa),
         "avisos": avisos,
         "etiquetas": {"requisitos.dias_minimos": "supuesto", "requisitos.dias_motor": "supuesto"},

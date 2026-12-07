@@ -187,7 +187,7 @@ nuevo.
 | vendido_origen | elección | `archivo`, `sin_lineas` (supuesto), `corregido` |
 | producido_corregido | booleano | |
 | sobro | número o vacío | |
-| estado | elección | `revisar_datos`, `no_se_produjo`, `se_agoto`, `quedo_bien`, `sobro`, `no_abrio` (RN-009) |
+| estado | elección o vacío | `revisar_datos`, `no_se_produjo`, `se_agoto`, `quedo_bien`, `sobro`, `no_abrio` (RN-009); vacío si no se sabe lo producido (varios días sin escribirlo o un producto nuevo) |
 | acerto | elección o vacío | `sugerencia`, `cambio`, `las_dos_igual`, `no_se_sabe` (RN-010) |
 
 ## Qué devuelve cada cifra

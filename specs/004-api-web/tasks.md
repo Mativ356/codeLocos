@@ -598,12 +598,12 @@ RF-042).
 **Independent Test**: cerrar el 26-06-2024 con `dia_2024-06-26.csv` respondiendo «sí» y recibir
 la producción del 27-06-2024.
 
-- [ ] T045 [P] [F] Reglas del cierre en `jornadas/reglas.py`:
+- [x] T045 [P] [F] Reglas del cierre en `jornadas/reglas.py`:
   - **`estado(producido, vendido, unidades)`**: aplica RN-009 en su orden, con la comparación de
     RN-008.
   - **`acerto(sugerida, aprobada, vendido, agotado)`**: aplica RN-010.
   - **`sobro(producido, vendido)`**.
-- [ ] T046 [P] [F] Pruebas de las reglas del cierre en `test_reglas.py`, con números a mano:
+- [x] T046 [P] [F] Pruebas de las reglas del cierre en `test_reglas.py`, con números a mano:
   - **Los 5 estados**, más el día en que el local no abrió.
   - **El umbral de 10 %**: justo en el borde y apenas por encima.
   - **Comparación con unidades**: 9,5 vendidos contra 10 producidos.
@@ -613,7 +613,7 @@ la producción del 27-06-2024.
     - agotado con lo aprobado menor (no se sabe);
     - agotado con lo producido distinto de lo aprobado;
     - una fila sin propuesta (no se calcula).
-- [ ] T047 [F] `POST /api/cierre/archivo` y `POST /api/cierre/archivo/{id}/asignacion`:
+- [x] T047 [F] `POST /api/cierre/archivo` y `POST /api/cierre/archivo/{id}/asignacion`:
   - **Día que se cierra**: lo decide el servidor (RF-032).
   - **Columnas**: reutiliza la asignación del archivo aprobado, y si faltan columnas lo dice
     (RF-033); `/asignacion` responde lo mismo que la subida.
@@ -623,14 +623,14 @@ la producción del 27-06-2024.
   - **Errores**:
     - `409 sin_lineas_del_dia`, con las fechas que trae el archivo;
     - `409 nada_que_cerrar`.
-- [ ] T048 [F] `POST /api/cierre/deducir` arma el borrador sin guardar (RF-035 a RF-037):
+- [x] T048 [F] `POST /api/cierre/deducir` arma el borrador sin guardar (RF-035 a RF-037):
   - lo producido según la respuesta de la persona;
   - lo vendido del archivo, o 0 con origen `sin_lineas`;
   - las correcciones de la persona, por local y producto;
   - el estado y quién acertó;
   - los productos de varios días, con lo producido opcional;
   - con `no_abrio`, todo en 0, sin preguntas ni comparaciones.
-- [ ] T049 [F] `POST /api/cierre` guarda (RF-038 a RF-041), en una transacción:
+- [x] T049 [F] `POST /api/cierre` guarda (RF-038 a RF-041), en una transacción:
   - `Cierre` y `FilaCierre`;
   - las ventas del día en `Venta`: las del archivo, las corregidas, un 0 con origen `cero_cierre`
     para cada producto sin líneas, y las de varios días y productos nuevos;
@@ -643,9 +643,9 @@ la producción del 27-06-2024.
   - la producción vuelve a `aprobada` antes de guardar el nuevo;
   - `409 corrida_activa` si hay una corrida en curso;
   - `409 siguiente_aprobado` si ya hay un producto del día siguiente aprobado.
-- [ ] T050 [F] Que se pueda volver a cerrar el último día (RF-032): el panel y las rutas del cierre
+- [x] T050 [F] Que se pueda volver a cerrar el último día (RF-032): el panel y las rutas del cierre
   aceptan el día de la última producción aprobada, o el último cerrado si se cumple RF-040.
-- [ ] T051 [P] [F] Pruebas en `backend/jornadas/tests/test_cierre.py`:
+- [x] T051 [P] [F] Pruebas en `backend/jornadas/tests/test_cierre.py`:
   - **Cerrar la demo** con `dia_2024-06-26.csv` y «sí»: 33 productos con estado, y la corrida
     nueva sugiere el 2024-06-27.
   - **Cierres que no se aceptan**:
@@ -663,6 +663,37 @@ la producción del 27-06-2024.
   - **Día fuera de lo normal**: `dia_raro` queda guardado (RF-038).
 
 **Checkpoint**: el ciclo diario completo funciona con la demo.
+
+- **Resultado (2026-12-07)**: 235 pruebas OK en 84 s (37 nuevas). La demo cierra el 26-06-2024 con
+  `dia_2024-06-26.csv` y «sí»: 33 productos con estado y la corrida del cierre sugiere el
+  27-06-2024 con 91 días de historia. Con el servidor real y el hilo del motor (`curl`): aprender,
+  aprobar, subir el archivo del día (33 líneas), deducir (6 se agotaron, 21 sobraron, 5 «revisar
+  datos» y 1 no se produjo), guardar, la corrida del cierre en 15 s y el panel en `aprobar` del
+  27-06 con `se_puede_volver_a_cerrar`.
+- **Decisiones al implementar**:
+  - Con unidades, 9,5 vendidos contra 10 producidos se comparan como 10 y 10: «se agotó»
+    (RN-008, la mitad hacia arriba). Sin unidades, sobró 0,5 y «quedó bien» (Historia G).
+  - `acerto` compara la **propuesta** (lo que la app ofreció aprobar) con lo aprobado; solo en
+    «se agotó», «quedó bien» y «sobró».
+  - Sin lo producido (varios días sin escribirlo, o un producto nuevo) no hay estado:
+    `FilaCierre.estado` admite vacío (migración `0002`, data-model).
+  - Con «no», lo producido de un producto que la persona no corrigió es lo aprobado (RF-035);
+    las correcciones de lo producido valen también con «sí» (RF-037).
+  - El original del día se borra al revisarlo: quedan en el `ArchivoVentas` las ventas del día ya
+    sumadas, la categoría de los nuevos y las líneas con problemas (solo columnas asignadas). Las
+    `LineaProblema` se crean al guardar el cierre, así un archivo abandonado no cuenta como
+    líneas descartadas; las de «otra fecha» no cuentan como descartadas.
+  - Un producto nuevo se corrige por su nombre (todavía no tiene `id`). Se crea al guardar, en
+    propuesta, con `primera_fecha` si vendió; un producto sin venta previa mayor que 0 también
+    recibe su `primera_fecha`.
+  - Productos con ventas en el día que no estaban en la producción (por ejemplo, «ya no se
+    vende») entran a la historia y al cierre, sin estado.
+  - Volver a cerrar borra el cierre, sus filas, sus líneas y las ventas del día; el archivo
+    anterior queda `reemplazado` (si es otro) y los productos en propuesta que quedan sin ventas
+    se borran.
+  - Todas las rutas del cierre dan `409 corrida_activa` con una corrida en curso, también el
+    primer cierre: si no, la corrida del día siguiente no se lanzaría.
+  - Nuevos `409 archivo_rechazado` y `409 archivo_no_sirve` (contrato).
 
 ---
 

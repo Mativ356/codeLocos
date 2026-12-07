@@ -394,7 +394,11 @@ como `AAAA-MM-DD HH:MM`, hora de Chile.
 ## Cerrar el día (pantalla «Cierre del día», 2 pasos)
 
 El día que se cierra lo decide el servidor (RF-032): `GET /api/panel` lo da en `paso:
-"cerrar_dia"`.
+"cerrar_dia"`. Es el de la última producción aprobada o, para volver a cerrar (RF-040), el último
+día cerrado; `ultimo_cierre` del panel trae `{"id", "fecha", "no_abrio",
+"se_puede_volver_a_cerrar"}`. Todas las rutas del cierre responden `409 corrida_activa` mientras
+hay una corrida en curso, `409 nada_que_cerrar` si no hay día que cerrar («primero aprueba…») y
+`409 siguiente_aprobado` si el día siguiente ya tiene un producto aprobado.
 
 ### `POST /api/cierre/archivo` (multipart: `archivo`)
 
@@ -404,10 +408,17 @@ El día que se cierra lo decide el servidor (RF-032): `GET /api/panel` lo da en 
    "lineas_del_dia": 33, "otras_fechas": {"lineas": 0, "fechas": []},
    "problemas": [...], "productos_nuevos": ["901"]}
   ```
-- **`faltan_columnas: true`**: hay que mandar `{"asignacion": {...}}` a `POST
-  /api/cierre/archivo/{id}/asignacion`, que responde lo mismo que este `201` (RF-033).
-- **`409 {"error": "sin_lineas_del_dia", "fechas": ["2024-06-27"]}`**: RF-034.
-- **`409 {"error": "nada_que_cerrar"}`**.
+- Usa la asignación del archivo aprobado si el archivo del día trae esas columnas; entonces revisa
+  al tiro y borra el original. También trae `resumen` y `etiquetas`.
+- **`faltan_columnas: true`**: responde `{"id", "fecha", "faltan_columnas", "mensaje", "columnas",
+  "asignacion"}` (una asignación propuesta por nombre) y guarda el original; hay que mandar
+  `{"asignacion": {...}}` a `POST /api/cierre/archivo/{id}/asignacion`, que responde lo mismo que
+  este `201` (RF-033).
+- **`409 {"error": "sin_lineas_del_dia", "fechas": ["2024-06-27"]}`**: RF-034. No se guarda nada.
+- **`409 {"error": "archivo_rechazado", "mensaje", ...}`**: los locales no calzan, faltan columnas
+  obligatorias o ninguna línea del día se puede usar.
+- `problemas` no incluye las líneas de otra fecha: van en `otras_fechas`.
+- Un archivo del cierre subido antes y que ningún cierre usa queda `reemplazado`.
 
 ### `POST /api/cierre/deducir`
 
@@ -419,14 +430,23 @@ Lo que deduce la app, sin guardar (RF-035 a RF-037).
    "correcciones": [{"local": 1, "producto": 3, "producido": 5, "vendido": 4}]}
   ```
   - `correcciones` trae, por local y producto, solo lo que la persona escribió o corrigió; cada
-    una puede traer `producido`, `vendido` o los dos.
-  - Lo producido de los productos de varios días va en `correcciones` y es opcional.
+    una puede traer `producido`, `vendido` o los dos. Un producto nuevo del archivo, que todavía
+    no tiene `id`, va por su nombre (`"producto": "901"`).
+  - Lo producido de los productos de varios días va en `correcciones` y es opcional; sin él, esa
+    fila no tiene `estado`.
+  - Con `"no_abrio": true` no se pide nada más: `archivo`, `produjo_lo_aprobado` y
+    `correcciones` se ignoran.
+  - `400` si falta el archivo o la respuesta, o si una corrección no es de un local y producto
+    de ese día; `409 archivo_no_sirve` si el archivo no es el del día que se cierra.
 - **`200`**:
   ```json
   {"fecha": "2024-06-26",
    "productos": [{"producto": {"id": 3, "nombre": "280"}, "local": {"id": 1, "nombre": "768"}, "tipo": "un_dia",
                   "sugerida": 4.3, "aprobada": 5.0, "producido": 5.0, "vendido": 4.1,
+                  "producido_corregido": false, "nuevo": false, "categoria": "12",
+                  "vendido": {"valor": 4.1, "etiqueta": "medido"},
                   "vendido_origen": "archivo", "sobro": 0.9, "estado": "sobro", "acerto": "sugerencia"}],
+   "otra_vez": false, "no_abrio": false, "productos_nuevos": [],
    "etiquetas": {"vendido": "medido", "producido": "medido", "sobro": "medido", "se_agoto": "estimado",
                  "umbral_quedo_bien": "supuesto"},
    "avisos": ["1 producto no tuvo líneas en el archivo: se tomó como venta 0 (supuesto)."]}
@@ -437,8 +457,11 @@ Lo que deduce la app, sin guardar (RF-035 a RF-037).
 Guarda el cierre (RF-039 a RF-041).
 
 - **Cuerpo**: el mismo de `deducir`, más `"dia_raro": "clima_extremo" | null`.
-- **`201`**: `{"cierre": {...}, "corrida": {...}, "productos_nuevos": [...]}`. Se guarda y se lanza
-  la corrida del día siguiente.
+- **`201`**: `{"cierre": {"id", "fecha", "no_abrio", "produjo_lo_aprobado", "dia_raro", "guardado"},
+  "corrida": {...}, "productos_nuevos": [...], "avisos": [...]}`. Se guarda y se lanza la corrida
+  del día siguiente.
+- Con «no abrió», las ventas del día quedan en 0 con origen `no_abrio`; un producto sin líneas,
+  en 0 con origen `cero_cierre`.
 - **`409`**:
   - `{"error": "corrida_activa"}`;
   - `{"error": "siguiente_aprobado"}`: ya hay un producto del día siguiente aprobado (RF-040).

@@ -12,12 +12,18 @@ from rest_framework.views import APIView
 
 from empresas.panel import ultima_fecha
 from empresas.serializers import costos
-from jornadas import aprobar, motor
+from django.core.files.base import ContentFile
+
+from jornadas import aprobar, cierre, motor
 from jornadas.models import Corrida, FilaProduccion, MotivoCambio, Produccion
 from jornadas.reglas import redondear
 from empresas.models import Local
 from justo.api import Conflicto, NoExiste, buscar, cifra, empresa_de
 from justo.descargas import respuesta_csv
+from ventas import columnas as col
+from ventas.lectura import ErrorLectura
+from ventas.models import ArchivoVentas
+from ventas.views import MENSAJE_YA_REVISADO, asignacion_de, error_lectura, leer_archivo, recibir_archivo
 from produccion.nucleo import CLAVES_ESCENARIO
 from ventas.models import Producto, Venta
 
@@ -369,3 +375,113 @@ class SerieVista(APIView):
         if datos is None:
             raise NoExiste()
         return Response(datos)
+
+
+# ---------------------------------------------------------------------------------------------
+# Cerrar el día (RF-032 a RF-042)
+# ---------------------------------------------------------------------------------------------
+
+class CierreArchivoVista(APIView):
+    """`POST /api/cierre/archivo` (multipart: `archivo`): sube y revisa el archivo del día.
+
+    Con las columnas del archivo aprobado lo revisa al tiro y borra el original; si faltan,
+    guarda el original y pide la asignación (RF-033).
+    """
+
+    def post(self, request):
+        empresa = empresa_de(request)
+        produccion, _ = cierre.produccion_a_cerrar(empresa)
+        contenido, tabla = recibir_archivo(request)
+        asignacion = cierre.asignacion_de_la_historia(empresa)
+        if cierre.faltan_columnas(asignacion, tabla.columnas):
+            with transaction.atomic():
+                cierre.descartar_sin_usar(empresa)
+                archivo = ArchivoVentas(
+                    empresa=empresa, tipo=ArchivoVentas.Tipo.CIERRE, extension=tabla.extension,
+                    columnas=tabla.columnas, asignacion=col.proponer(tabla.columnas),
+                )
+                archivo.original.save(f"x{tabla.extension}", ContentFile(contenido), save=False)
+                archivo.save()
+            return Response(
+                {
+                    "id": archivo.id,
+                    "fecha": produccion.fecha.isoformat(),
+                    "faltan_columnas": True,
+                    "mensaje": cierre.MENSAJE_FALTAN_COLUMNAS,
+                    "columnas": tabla.columnas,
+                    "asignacion": archivo.asignacion,
+                },
+                status=status.HTTP_201_CREATED,
+            )
+        revision, cuerpo = cierre.revisar_archivo(empresa, tabla, asignacion, produccion.fecha)
+        with transaction.atomic():
+            cierre.descartar_sin_usar(empresa)
+            archivo = ArchivoVentas.objects.create(
+                empresa=empresa, tipo=ArchivoVentas.Tipo.CIERRE, extension=tabla.extension,
+                columnas=tabla.columnas,
+            )
+            cierre.guardar_revision(archivo, tabla, asignacion, revision, cuerpo)
+        return Response(cierre.respuesta_archivo(archivo), status=status.HTTP_201_CREATED)
+
+
+class CierreAsignacionVista(APIView):
+    """`POST /api/cierre/archivo/{id}/asignacion` `{"asignacion"}`: responde como la subida."""
+
+    def post(self, request, id):
+        empresa = empresa_de(request)
+        archivo = buscar(ArchivoVentas, empresa, id)
+        if archivo.tipo != ArchivoVentas.Tipo.CIERRE:
+            raise NoExiste()
+        if archivo.estado != ArchivoVentas.Estado.SUBIDO:
+            raise Conflicto("ya_revisado", MENSAJE_YA_REVISADO)
+        produccion, _ = cierre.produccion_a_cerrar(empresa)
+        asignacion = asignacion_de(request, archivo)
+        try:
+            tabla = leer_archivo(archivo)
+        except ErrorLectura as error:
+            raise error_lectura(error) from None
+        try:
+            revision, cuerpo = cierre.revisar_archivo(empresa, tabla, asignacion, produccion.fecha)
+        except Conflicto:
+            # Rechazado también es un veredicto: el original se borra (RF-048).
+            archivo.borrar_original()
+            archivo.estado = ArchivoVentas.Estado.REVISADO
+            archivo.veredicto = ArchivoVentas.Veredicto.RECHAZADO
+            archivo.columnas = [c for c in tabla.columnas if c in asignacion.values()]
+            archivo.asignacion = asignacion
+            archivo.save()
+            raise
+        with transaction.atomic():
+            cierre.guardar_revision(archivo, tabla, asignacion, revision, cuerpo)
+        return Response(cierre.respuesta_archivo(archivo), status=status.HTTP_201_CREATED)
+
+
+def datos_del_cierre(request):
+    datos = cierre.CierreSerializer(data=request.data)
+    datos.is_valid(raise_exception=True)
+    return datos.validated_data
+
+
+class DeducirVista(APIView):
+    """`POST /api/cierre/deducir`: lo que deduce la app, sin guardar (RF-035 a RF-037)."""
+
+    def post(self, request):
+        empresa = empresa_de(request)
+        return Response(cierre.respuesta_borrador(cierre.armar_borrador(empresa, datos_del_cierre(request))))
+
+
+class CierreVista(APIView):
+    """`POST /api/cierre`: guarda el cierre y vuelve a aprender (RF-038 a RF-041)."""
+
+    def post(self, request):
+        empresa = empresa_de(request)
+        guardado, corrida, borrador = cierre.guardar(empresa, request.user, datos_del_cierre(request))
+        return Response(
+            {
+                "cierre": cierre.datos_cierre(guardado),
+                "corrida": motor.datos_corrida(corrida),
+                "productos_nuevos": borrador.productos_nuevos,
+                "avisos": borrador.avisos,
+            },
+            status=status.HTTP_201_CREATED,
+        )

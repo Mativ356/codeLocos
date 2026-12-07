@@ -49,3 +49,77 @@ def redondear(x: Optional[float], unidades: bool) -> Optional[float]:
         return None
     paso = UNIDAD if unidades else UN_DECIMAL
     return float(a_decimal(x).quantize(paso, rounding=ROUND_HALF_UP))
+
+
+# ---------------------------------------------------------------------------------------------
+# El cierre (RN-008 a RN-010, D13)
+# ---------------------------------------------------------------------------------------------
+
+REVISAR_DATOS = "revisar_datos"
+NO_SE_PRODUJO = "no_se_produjo"
+SE_AGOTO = "se_agoto"
+QUEDO_BIEN = "quedo_bien"
+SOBRO = "sobro"
+NO_ABRIO = "no_abrio"
+
+SUGERENCIA = "sugerencia"
+CAMBIO = "cambio"
+LAS_DOS_IGUAL = "las_dos_igual"
+NO_SE_SABE = "no_se_sabe"
+
+# RN-009: «quedó bien» si sobró como máximo el 10 % de lo producido (supuesto).
+UMBRAL_QUEDO_BIEN = Decimal("0.10")
+
+
+def comparable(x: float, unidades: bool) -> Decimal:
+    """El número como se compara (RN-008): redondeado como la cantidad aprobada."""
+    paso = UNIDAD if unidades else UN_DECIMAL
+    return a_decimal(x).quantize(paso, rounding=ROUND_HALF_UP)
+
+
+def estado(producido: Optional[float], vendido: float, unidades: bool) -> Optional[str]:
+    """RN-009, en su orden; vale el primero que se cumple. Sin lo producido no hay estado."""
+    if producido is None:
+        return None
+    p, v = comparable(producido, unidades), comparable(vendido, unidades)
+    if v > p:
+        return REVISAR_DATOS
+    if p == 0:
+        return NO_SE_PRODUJO
+    if v == p:
+        return SE_AGOTO
+    if p - v <= UMBRAL_QUEDO_BIEN * p:
+        return QUEDO_BIEN
+    return SOBRO
+
+
+def sobro(producido: Optional[float], vendido: float, unidades: bool) -> Optional[float]:
+    """Lo producido menos lo vendido, con la precisión de RN-008; vacío si no se sabe lo
+    producido o si se vendió más (eso es «revisar datos»)."""
+    if producido is None:
+        return None
+    resto = comparable(producido, unidades) - comparable(vendido, unidades)
+    return None if resto < 0 else float(resto)
+
+
+def acerto(sugerida: Optional[float], aprobada: Optional[float], vendido: float, agotado: bool,
+           unidades: bool) -> Optional[str]:
+    """RN-010: quién acertó, solo donde hay propuesta y lo aprobado es distinto de ella.
+
+    `sugerida` es la cantidad propuesta para aprobar. Quien llama no lo pide en «revisar datos»,
+    «no se produjo» ni en un día en que el local no abrió.
+    """
+    if sugerida is None or aprobada is None:
+        return None
+    s, a, v = (comparable(x, unidades) for x in (sugerida, aprobada, vendido))
+    if s == a:
+        return None
+    if not agotado:
+        lejos_s, lejos_a = abs(s - v), abs(a - v)
+        if lejos_s == lejos_a:
+            return LAS_DOS_IGUAL
+        return SUGERENCIA if lejos_s < lejos_a else CAMBIO
+    # Agotado: solo se sabe que se habría vendido al menos lo vendido.
+    if s <= v and a <= v:
+        return CAMBIO if a > s else SUGERENCIA
+    return NO_SE_SABE
