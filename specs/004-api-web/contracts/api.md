@@ -275,6 +275,10 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
   ilustrativas.
 - **Con 14 a 89 días**: `"franja": "metodo del dueno"`, `"diagnostico": null` y
   `"semanas_faltantes"` con su valor.
+- Siempre trae también `manana` (la fecha sugerida), `corrida` (su `id`) y `etiquetas`. Las cifras
+  son las del motor, sin cambiarlas, desde la última corrida `listo`; `costos.escenario` es el
+  escenario con que corrió.
+- **`409 {"error": "sin_diagnostico"}`**: todavía no hay una corrida lista.
 
 ---
 

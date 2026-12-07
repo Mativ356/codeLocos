@@ -483,15 +483,30 @@ RF-021).
 **Independent Test**: la mejora de la demo es 0,201, igual que la tienda 768 en
 `docs/mejora-por-tienda.md`.
 
-- [ ] T037 [D] `GET /api/diagnostico`:
+- [x] T037 [D] `GET /api/diagnostico`:
   - devuelve `franja`, `dias_historia`, `semanas_faltantes`, `diagnostico` (o vacío con menos de
     90 días), `conteo`, `costos`, `supuestos` y `avisos`, desde la última corrida lista;
   - cada cifra lleva su etiqueta.
-- [ ] T038 [P] [D] Pruebas en `backend/jornadas/tests/test_diagnostico.py`:
+- [x] T038 [P] [D] Pruebas en `backend/jornadas/tests/test_diagnostico.py`:
   - **La demo**: mejora de 0,2009 (con 3 decimales) y conteo de 32 de motor y 1 sin sugerencia.
   - **Historia recortada a 60 días**: sin diagnóstico y con 5 semanas faltantes.
   - **Un tipo de demanda que no le gana al dueño**: si la demo no trae ninguno, se verifica con los
     `por_tipo` y el conteo que entrega el motor, sin inventar el caso.
+
+- **Resultado (2026-12-07)**: 173 pruebas OK en 57 s. La demo: mejora 0,2009 (0,201 con 3
+  decimales), WAPE 0,491 contra 0,614, calibración del 01-05 al 28-05-2024 y evaluación del 29-05
+  al 25-06-2024, igual que la tienda 768 en `docs/mejora-por-tienda.md`; conteo de 32 de motor y
+  1 sin sugerencia. Recortada a 60 días: sin diagnóstico y 5 semanas faltantes.
+- **Tipo que no le gana al dueño** (`medido`): la demo no trae ninguno. Sus 3 tipos (errática, 2
+  productos; intermitente, 5; pareja, 26) le ganan al dueño en la evaluación y el conteo da 0 en
+  «método del dueño». La prueba lo verifica con lo que entrega el motor y compara el diagnóstico
+  de la API con el del motor, sin inventar el caso.
+- **Decisiones al implementar**:
+  - Sin corrida lista: `409 sin_diagnostico` (contrato).
+  - La respuesta trae también `manana` y el `id` de la corrida; `costos.escenario` es el escenario
+    con que corrió el motor.
+  - El motor sobre la demo leída directo se calcula una sola vez por corrida de pruebas
+    (`justo.pruebas.motor_demo`), y lo comparten esta prueba y la de igualdad.
 
 ---
 

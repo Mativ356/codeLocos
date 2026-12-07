@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 
 from jornadas import motor
 from jornadas.models import Corrida, FilaProduccion, Produccion
-from justo.pruebas import EJEMPLO, ConMediaTemporal, archivo_demo, crear_cuenta, subir_historia
+from justo.pruebas import ConMediaTemporal, archivo_demo, crear_cuenta, motor_demo, subir_historia
 from produccion import generico
 
 
@@ -39,8 +39,7 @@ class IgualdadTest(ConMediaTemporal, TestCase):
 
         cls.tabla, cls.agregadas = motor.tabla_para_motor(cls.empresa)
         cls.con_tabla = generico.sugerir(cls.tabla, "panaderia")
-        cls.directo = pd.read_csv(EJEMPLO / "tienda_demo.csv", dtype=str)
-        cls.con_directo = generico.sugerir(cls.directo, "panaderia")
+        cls.directo, cls.con_directo = motor_demo()
 
     def test_la_corrida_queda_lista(self):
         self.assertEqual(self.confirmar, 202)

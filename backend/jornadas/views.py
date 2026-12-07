@@ -10,10 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from empresas.panel import ultima_fecha
+from empresas.serializers import costos
 from jornadas import motor
 from jornadas.models import Corrida, Produccion
 from jornadas.reglas import redondear
 from justo.api import Conflicto, NoExiste, cifra, empresa_de
+from produccion.nucleo import CLAVES_ESCENARIO
 from ventas.models import Producto, Venta
 
 MENSAJE_CONFIRMADO = (
@@ -25,6 +27,7 @@ MENSAJE_SIN_PRODUCTOS_MOTOR = (
 )
 MENSAJE_SIN_CORRIDA = "Todavía no hay nada que aprender: primero confirma tus productos."
 MENSAJE_CORRIDA_ACTIVA = "Justo ya está aprendiendo de tus ventas. Espera a que termine."
+MENSAJE_SIN_DIAGNOSTICO = "Todavía no hay diagnóstico: Justo no ha terminado de aprender de tus ventas."
 MENSAJE_NADA_QUE_REINTENTAR = "La última vez que Justo aprendió terminó bien: no hay nada que reintentar."
 
 ETIQUETAS_PRODUCTOS = {
@@ -207,3 +210,49 @@ class ReintentarVista(APIView):
         if not nueva:
             raise Conflicto("corrida_activa", MENSAJE_CORRIDA_ACTIVA)
         return Response({"corrida": motor.datos_corrida(corrida)}, status=status.HTTP_202_ACCEPTED)
+
+
+# ---------------------------------------------------------------------------------------------
+# ¿Me sirve? (RF-022, RF-023)
+# ---------------------------------------------------------------------------------------------
+
+ETIQUETAS_DIAGNOSTICO = {
+    "dias_historia": "medido",
+    "semanas_faltantes": "medido",
+    **{f"diagnostico.{campo}": "medido" for campo in ("mejora", "wape_agente", "wape_dueno")},
+    **{f"diagnostico.por_tipo[].{campo}": "medido" for campo in ("series", "wape_agente", "wape_dueno")},
+    "conteo.*": "medido",
+    "costos": "supuesto",
+}
+
+
+class DiagnosticoVista(APIView):
+    """`GET /api/diagnostico`: el diagnóstico de la spec 003 desde la última corrida lista.
+
+    Con 90 días o más trae la mejora, los errores, los períodos y el detalle por tipo de demanda
+    (RF-022); con 14 a 89 días, `diagnostico` es `null` y `semanas_faltantes` dice cuántas
+    semanas faltan para 90 días. Las cifras son las del motor, sin cambiarlas.
+    """
+
+    def get(self, request):
+        empresa = empresa_de(request)
+        corrida = Corrida.objects.filter(empresa=empresa, estado=Corrida.Estado.LISTO).first()
+        if corrida is None:
+            raise Conflicto("sin_diagnostico", MENSAJE_SIN_DIAGNOSTICO)
+        resultado = corrida.resultado
+        return Response(
+            {
+                "franja": resultado["franja"],
+                "dias_historia": resultado["dias_historia"],
+                "semanas_faltantes": resultado["semanas_faltantes"],
+                "manana": resultado["manana"],
+                "diagnostico": resultado["diagnostico"],
+                "conteo": resultado["conteo"],
+                # El escenario con que corrió el motor (RN-004): el rubro ya no cambia.
+                "costos": {**costos(empresa), "escenario": CLAVES_ESCENARIO[resultado["escenario"]]},
+                "supuestos": resultado["supuestos"],
+                "avisos": resultado["avisos"],
+                "corrida": corrida.id,
+                "etiquetas": ETIQUETAS_DIAGNOSTICO,
+            }
+        )

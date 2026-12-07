@@ -4,6 +4,7 @@ Las pruebas usan los datos reales de la demo (`salida/ejemplo/`). Si faltan, fal
 de cómo generarlos: no se saltan en silencio.
 """
 import csv
+import functools
 import io
 import shutil
 import tempfile
@@ -42,6 +43,20 @@ def crear_cuenta(correo="catalina@ejemplo.cl", locales=("768",), rubro="panaderi
     cliente = APIClient()
     cliente.force_authenticate(usuario)
     return usuario, empresa, cliente
+
+
+@functools.lru_cache(maxsize=None)
+def motor_demo():
+    """`(tabla, resultado)`: `generico.sugerir` sobre `tienda_demo.csv` leído directo como texto,
+    con el escenario de panadería. Tarda unos 18 segundos, así que se calcula una sola vez por
+    corrida de pruebas; quien lo usa no lo modifica."""
+    import pandas as pd
+
+    from produccion import generico
+
+    archivo_demo("tienda_demo.csv")  # si falta, falla con el mensaje de cómo generarla
+    tabla = pd.read_csv(EJEMPLO / "tienda_demo.csv", dtype=str)
+    return tabla, generico.sugerir(tabla, "panaderia")
 
 
 def csv_ventas(filas, columnas=("fecha", "local", "producto", "categoria", "cantidad")) -> bytes:
