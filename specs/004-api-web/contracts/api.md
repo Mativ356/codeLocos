@@ -138,8 +138,17 @@ ilustrativas (RF-007).
   {"id": 7, "columnas": ["fecha_venta", "descripcion", "unidades", "sucursal"],
    "columnas_propuestas": {"fecha": "fecha_venta", "producto": "descripcion", "cantidad": "unidades",
                  "local": "sucursal", "categoria": null},
+   "origen_propuesta": "ia",
+   "columnas_excluidas": [{"columna": "rut_cliente", "motivo": "rut"}],
+   "ia": {"usada": true, "aviso": "Para proponer las columnas se mandaron los encabezados y hasta 5 valores por columna a Model Studio (Alibaba Cloud). Las columnas que parecen datos de personas no se mandaron."},
    "aviso_datos_personales": "El producto, el local y la categoría no deben traer nombres ni datos de clientes."}
   ```
+- **Spec 005**: `origen_propuesta` es `ia` o `reglas`. `columnas_excluidas` son las que parecen
+  RUT, correo o teléfono (`motivo`: `rut`, `correo` o `telefono`): no se mandan a la IA ni se
+  proponen, con o sin IA; la persona igual puede asignarlas. `ia.usada` dice si se mandó algo a la
+  IA (aunque al final propongan las reglas) y `ia.aviso` qué y a quién; sin IA,
+  `{"usada": false, "aviso": null}`. Una columna que se llama como un dato es ese dato, y si están
+  los 5 nombres no se pregunta a la IA.
 - **`400 {"error": "no_se_lee" | "formato_xls" | "muy_grande", "mensaje", "que_hacer": [...]}`**:
   RF-008. No se guarda nada.
 - **`409 {"error": "productos_confirmados"}`**: ya no se puede reemplazar la historia (RF-016).
@@ -167,8 +176,17 @@ Revisa, da el veredicto y borra el original (RF-013 a RF-015 y RF-048).
                 "explicacion": "Estas líneas no se usan. Revísalas en tu caja (por ejemplo, devoluciones).",
                 "descarga": "/api/ventas/archivos/7/problemas/cantidad_negativa.csv"}],
  "observaciones": [{"codigo": "dias_sin_venta", "texto": "...", "etiqueta": "supuesto"}],
+ "explicacion": {"texto": "Tu archivo sirve con observaciones: no usaremos 2 líneas con cantidad negativa...",
+                 "origen": "ia",
+                 "aviso": "Texto escrito por IA a partir de la revisión; las cifras son las de la revisión."},
  "siguiente": "revisar_productos"}
 ```
+
+- **`explicacion`** (spec 005), con cualquier veredicto: `origen` `ia` o `reglas`; `aviso` es
+  `null` con `reglas`. El texto de la IA solo llega si cada número que nombra está en la revisión
+  y nombra el conteo de cada problema; si no, son los textos de la revisión juntos. Es texto, sin
+  etiqueta: las cifras que nombra son las de arriba. Los archivos revisados antes de la 005 no la
+  traen.
 
 - **`veredicto`**: `aprobado`, `aprobado_con_observaciones` o `rechazado`. Con `rechazado`,
   `siguiente` es `subir_ventas` y los problemas no traen `descarga` (RF-048).
@@ -180,7 +198,8 @@ Revisa, da el veredicto y borra el original (RF-013 a RF-015 y RF-048).
 ### `GET /api/ventas/archivos/{id}`
 
 La misma respuesta de la revisión, guardada. Si todavía no se revisa: `{"id", "estado":
-"subido", "columnas", "columnas_propuestas", "original_disponible"}`.
+"subido", "columnas", "columnas_propuestas", "origen_propuesta", "columnas_excluidas",
+"original_disponible"}`. `origen_propuesta` es `null` en los archivos subidos antes de la 005.
 
 ### `GET /api/ventas/archivos/{id}/problemas/{codigo}.csv`
 
@@ -195,7 +214,8 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
 ```json
 {"productos": [{"id": 3, "nombre": "280", "categoria": "12",
                 "venta_media": {"valor": 4.2, "etiqueta": "medido"},
-                "duracion": "un_dia", "duracion_propuesta": true, "se_vende": true, "nuevo": false}],
+                "duracion": "un_dia", "duracion_propuesta": true, "duracion_origen": "regla",
+                "se_vende": true, "nuevo": false}],
  "conteo": {"todos": 33, "varios_dias": 0, "no_se_venden": 0, "propuestas": 33},
  "confirmados": false}
 ```
@@ -204,6 +224,9 @@ Las líneas de ese problema: `fila` más las columnas asignadas, como venían (R
   propuesta cuando la empresa ya confirmó otros.
 - `venta_media` va con 1 decimal (la mitad hacia arriba); sin ninguna venta mayor que 0, es 0.
 - `confirmados` es verdadero si hay productos y ninguno queda en propuesta.
+- `duracion_origen` (spec 005): `ia` si la propuso la IA al aprobarse la historia, `regla` si quedó
+  en «1 día» por la regla (sin IA, nombres sin letras como «280», productos de un cierre) y
+  `persona` si la cambió la persona con `PATCH`.
 - `etiquetas`: `productos[].venta_media` y `conteo.*`, `medido`.
 
 ### `PATCH /api/productos`
@@ -416,7 +439,8 @@ hay una corrida en curso, `409 nada_que_cerrar` si no hay día que cerrar («pri
 - Usa la asignación del archivo aprobado si el archivo del día trae esas columnas; entonces revisa
   al tiro y borra el original. También trae `resumen` y `etiquetas`.
 - **`faltan_columnas: true`**: responde `{"id", "fecha", "faltan_columnas", "mensaje", "columnas",
-  "asignacion"}` (una asignación propuesta por nombre) y guarda el original; hay que mandar
+  "asignacion"}` (una asignación propuesta por nombre, sin IA y sin las columnas que parecen datos
+  de personas) y guarda el original; hay que mandar
   `{"asignacion": {...}}` a `POST /api/cierre/archivo/{id}/asignacion`, que responde lo mismo que
   este `201` (RF-033).
 - **`409 {"error": "sin_lineas_del_dia", "fechas": ["2024-06-27"]}`**: RF-034. No se guarda nada.

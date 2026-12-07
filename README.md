@@ -62,8 +62,8 @@ python -m unittest              # 76 pruebas, unos 7 minutos
 `backend/` es la app web por API (Django y Django REST Framework): lo que una persona hace cada día, de punta a punta, usando el motor genérico sin cambiarlo.
 
 1. **Cuenta y empresa:** se registra, define su rubro y sus locales.
-2. **Sus ventas:** sube su historia (CSV o Excel, con formato chileno), elige qué columna es cada dato y recibe un veredicto: aprobado, aprobado con observaciones o rechazado, con las líneas que no se usan y por qué. El archivo original se borra al revisarlo.
-3. **Productos:** dice cuáles duran un día (entran al motor) y cuáles varios.
+2. **Sus ventas:** sube su historia (CSV o Excel, con formato chileno), confirma qué columna es cada dato (la IA lo propone) y recibe un veredicto: aprobado, aprobado con observaciones o rechazado, con las líneas que no se usan, por qué y un texto corto que lo explica. El archivo original se borra al revisarlo.
+3. **Productos:** dice cuáles duran un día (entran al motor) y cuáles varios; la IA propone la duración y la persona confirma.
 4. **Aprender:** el motor corre en segundo plano; la demo aprende en unos 12 segundos.
 5. **¿Me sirve?:** el diagnóstico medido contra repetir la semana pasada (mejora de 20,1 % en la tienda de la demo).
 6. **Producción de mañana:** una fila por producto con la cantidad propuesta. La persona la cambia (con un motivo), aprueba y descarga la planilla.
@@ -85,6 +85,44 @@ python manage.py test                   # las pruebas de la app web (necesitan s
 - `backend/.env`, la base de datos y los archivos subidos no se suben al repositorio.
 
 Especificación: [`specs/004-api-web/`](specs/004-api-web/spec.md).
+
+### IA en la revisión del archivo
+
+La IA ayuda en tres pasos de la revisión. **Propone; no decide:** el veredicto, las líneas y las cifras siguen saliendo de las reglas, y lo que propone queda en propuesta hasta que la persona confirma.
+
+| Parte | Qué hace | Si la IA no responde o lo que responde no sirve |
+|---|---|---|
+| Columnas | Propone qué columna es cada dato, también con encabezados como «Fec. Emisión» o «Glosa» | Las reglas por nombre de la 004 |
+| Duración | Propone «1 día» o «varios días» para cada producto, por su nombre, su categoría y el rubro | «1 día», como en la 004 |
+| Explicación | Explica el veredicto en un párrafo: qué encontró, qué no se usará y qué cambiar | Los textos de la revisión, juntos |
+
+**La explicación no puede inventar cifras.** Cada número que trae (fechas y meses incluidos) tiene que estar en la revisión, y tiene que nombrar el conteo de cada problema; si no, se descarta y va la de reglas. Toda respuesta lleva su origen (`ia`, `reglas`, `regla` o `persona`) y el texto de la IA va marcado como escrito por IA.
+
+**Qué se manda y a quién.** Solo a Model Studio de Alibaba Cloud (región Singapur), y solo esto:
+
+- **columnas:** los encabezados y hasta 5 valores por columna;
+- **duración:** el rubro y el nombre y la categoría de cada producto. Los nombres sin letras (códigos como «116») no se mandan;
+- **explicación:** la revisión (veredicto, resumen, motivos, observaciones y problemas con su conteo y un ejemplo).
+
+Nunca el archivo completo, el nombre de la empresa, los locales con sus horarios ni datos de la cuenta. **Las columnas que parecen RUT, correo o teléfono** (la mayoría de sus primeros 20 valores) no se mandan ni se proponen, con o sin IA; es una regla simple y puede dejar pasar formas raras. El registro guarda solo las fichas y el tiempo de cada llamada, nunca lo mandado. Alibaba Cloud declara que no usa los datos de sus clientes para entrenar modelos sin un consentimiento aparte ([aviso de privacidad](https://www.alibabacloud.com/help/en/model-studio/privacy-notice), [política de retención](https://www.alibabacloud.com/help/en/model-studio/data-retention-policy)).
+
+**Configuración** (en `backend/.env`; ver `backend/.env.example`). Sin `DASHSCOPE_API_KEY` la app funciona igual, con las reglas. Con `manage.py test` la IA queda apagada aunque haya clave: las pruebas no salen a la red.
+
+- `IA_MODELO=qwen4-35b-a3b` (sin razonamiento, con `IA_EXTRAS={"enable_thinking": false}`) y `IA_MODELO_RESPALDO=glm-5.4`, que responde si el principal falla en columnas y duración.
+- `IA_TIMEOUT` (15 s por llamada), `IA_PARTES` (las partes encendidas; por omisión las tres) e `IA_TANDA` (40 productos por llamada de duración).
+
+**Medición** (`python manage.py medir_ia [--jev]`, 2026-12-07). Cifras **medidas** sobre conjuntos **ilustrativos** escritos por nosotros (`backend/ia/conjuntos/`): 16 juegos de encabezados con trampas, 60 productos de los 5 rubros y 6 revisiones. Los productos de la demo son códigos, así que la duración no se puede medir con ella.
+
+| | Columnas (80 datos) | Duración (60 productos) | Explicación (6 revisiones) | Tiempo típico por llamada |
+|---|---|---|---|---|
+| Reglas | 57 | 30 (todo en «1 día») | — | — |
+| qwen4-35b-a3b | **79** | **57** | **6 pasan la validación** | 1,6 a 2,3 s |
+| glm-5.4 | 80 | 54 | 0 (se pasa de 15 s) | 5 a 11 s |
+| Jev (Typesafe), umbral 0,8 | — | 48 (42 sin respuesta clara) | — | 0,2 s |
+
+Las tres partes mejoran a las reglas y quedan encendidas. La explicación va sin respaldo porque glm-5.4, que razona, no alcanzó a escribirla en 15 s. Jev quedó fuera: no se usa en la app y solo se le mandaron, al medir, los productos del conjunto ilustrativo. Con la demo, subir tarda 0,04 s (trae los 5 nombres de la plantilla, así que no se pregunta) y revisar unos 3 s; la demo completa gasta unas 500 fichas. El detalle está en [`specs/005-ia-revision/tasks.md`](specs/005-ia-revision/tasks.md).
+
+Especificación: [`specs/005-ia-revision/`](specs/005-ia-revision/spec.md).
 
 ## Qué hace el notebook
 
@@ -132,11 +170,15 @@ Usamos GitHub Spec Kit 1.0.8 con Claude Code. Cada etapa tiene su commit:
    una por historia de usuario. La puerta es una prueba de igualdad: la producción de la API es
    la del motor genérico, fila por fila. Una prueba recorre la demo completa solo con la API y
    revisa que cada cifra lleve su etiqueta.
+7. **IA en la revisión** (`specs/005-ia-revision/`): servilleta → spec → plan → tareas →
+   implementación por fases con un proveedor falso en las pruebas (sin red) → medición con los
+   modelos reales contra las reglas, que decidió qué partes quedan encendidas.
 
 ## Herramientas y declaración
 
 - Código: Python, pandas, NumPy, scikit-learn, matplotlib. Holt-Winters y TSB implementados a mano. La app web: Django y Django REST Framework, con SQLite.
 - Asistencia de IA: Claude (Anthropic) para investigar, revisar, documentar y escribir código a partir de nuestras especificaciones. Cada especificación la aprobamos nosotros, y el código pasa las pruebas antes de cada commit.
+- IA dentro de la app: `qwen4-35b-a3b` y `glm-5.4` en Model Studio de Alibaba Cloud, por su API compatible con OpenAI, llamada con la biblioteca estándar de Python. Jev (`jev-latest`, Typesafe) se midió y no se usa.
 - Hecho durante el hackathon. Las librerías y los conjuntos de datos son de terceros, con las licencias indicadas arriba.
 
 ## Citas
